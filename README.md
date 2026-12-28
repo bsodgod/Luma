@@ -12,7 +12,7 @@ A Windows app in which you chat with AI models and let several of them work toge
 
 ## Install
 
-With a release, unpack the zip and follow `START.txt` in it.
+Get the zip from [Releases](https://github.com/bsodgod/Luma/releases), unpack it, and follow `START.txt` in it.
 
 To build it, you need Node.js 24 or newer, [OMP](https://github.com/can1357/oh-my-pi), and Rust with the Visual Studio Build Tools:
 

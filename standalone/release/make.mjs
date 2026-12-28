@@ -115,7 +115,9 @@ function pack() {
 
 /** Looks for what tells of this PC and its person. The words come from the PC, so that none of them stands here. */
 function look() {
-  const own = [userInfo().username, homedir(), hostname(), git("config", "--default", "", "user.name"), git("config", "--default", "", "user.email")];
+  // The name that stands in the license is meant to be seen.
+  const name = git("config", "--default", "", "user.name"), named = name && text(join(ROOT, "LICENSE")).includes(name);
+  const own = [userInfo().username, homedir(), hostname(), named ? "" : name, git("config", "--default", "", "user.email")];
   // Where this folder is below the person's, for the build may have put a "~" in the place of theirs.
   const below = relative(homedir(), ROOT);
   own.push(...["\\", "\\\\", "/"].map(stroke => below.replaceAll("\\", stroke)));

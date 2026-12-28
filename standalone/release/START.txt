@@ -29,8 +29,8 @@ YOU HAVE LUMA ON THIS PC ALREADY? THEN THIS IS ALL
    - Luma's window opens: good, it runs on this PC. At the top it says "Node.js is missing",
      and step 2 mends that. End Luma for now: hold Ctrl and press K, type quit, press Enter.
    - A blue box says "Windows protected your PC": Windows does not know Luma, because it is
-     not signed. It does not mean that something was found. If you got the zip from your own
-     server or your own USB stick, press "More info", then "Run anyway".
+     not signed. It does not mean that something was found. If you got the zip from
+     https://github.com/bsodgod/Luma/releases, press "More info", then "Run anyway".
    - There is no "Run anyway", or Windows says that Smart App Control blocked it: Luma cannot
      run on this PC as it is set now. Install nothing, change nothing, and ask first.
 
