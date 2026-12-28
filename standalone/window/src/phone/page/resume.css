@@ -1,0 +1,7 @@
+/* What was cut off when Luma ended. A long button goes below its chat, so that one can read how far that got, or why it did
+   not go on. */
+.cut-card { grid-template-columns: minmax(0, 1fr); }
+.cut-card .row-switch { flex-wrap: wrap; column-gap: .8rem; row-gap: 0; }
+.cut-card .row-switch .row { flex: 1 1 13rem; }
+.cut-card .row small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; }
+.cut-card .row-switch > button:not(.row) { margin: .2rem 0 .5rem; }

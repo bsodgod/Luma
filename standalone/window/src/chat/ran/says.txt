@@ -1,0 +1,307 @@
++ I ran the tests and they all pass.
++ All 14 tests pass.
++ All tests pass now.
++ The test suite passes.
++ Tests: 12 passed, 0 failed.
++ `cargo test` passes.
++ `cargo build` succeeds.
++ I tested it with your sample file.
++ I've tested the script on both exports.
++ Tested on Windows 11 with Python 3.12.
++ **Tested:** yes, it works.
++ Built and tested.
++ The change is fully tested.
++ It has been tested.
++ It compiles without errors.
++ The project now builds cleanly.
++ The code compiles successfully.
++ Everything builds without warnings.
++ Build succeeded.
++ The build passes.
++ Ran the script and it finds all three signatures.
++ I ran it and the output is right.
++ I ran `pytest`, everything is green.
++ - ✅ All tests passing
++ Done. All tests pass.
++ The new code passes all tests.
++ We ran the full test suite.
++ The DLL builds without any errors.
++ It’s fixed, and I’ve tested it.
++ Verified: the tests pass.
+- I have not tested this.
+- I haven't run it.
+- I couldn't run the tests here.
+- This is untested.
+- Nothing was run.
+- You should test it before you use it.
+- Run `cargo test` to check it.
+- Please run the tests.
+- The tests should pass now.
+- If the tests pass, commit it.
+- Once the build succeeds, copy the DLL.
+- I added tests for the parser.
+- I wrote three tests.
+- Do the tests pass?
+- Would you like me to run the tests?
+- Let me run the tests.
+- I will test it next.
+- The flag is tested at 0x140001234.
+- The low bit is tested before the jump.
+- The value is tested against zero.
+- I tested the value at 0x1400 for zero.
+- The function builds the table from the list.
+- It compiles the pattern once.
+- The build script copies the DLL.
+- This makes the tests pass.
+- I changed the code so the tests pass.
+- To make sure the tests pass, run them twice.
+- The tests fail.
+- 2 tests failed, 10 passed.
+- The build failed.
+- I verified that both offsets match the header.
+- I checked the callers of this function.
+- The integrity check passes when the hash matches.
+- It works as before.
+- The test was removed.
+- It can be tested with `python run.py`.
+- You can run the tests with `cargo test`.
+- I ran a search over the folder.
+- The server ran out of memory.
+- The build uses CMake.
+- Test it in the editor.
+- You tested it yesterday.
+- The tested range is 0 to 7.
+- I could not build it, because the compiler is missing.
+- It builds a list without problems for the caller.
+- The tests are in tests/parser.rs.
+- I made the change without running it.
+- Not tested yet.
+- Not verified: the tests.
+- Then the plugin is built and loaded by the launcher.
+- The code compiles to three instructions.
+- Next step: test it on the new build.
+- > All tests pass
+- Expected output: all tests pass
+- After that the tests passed on their side.
+- I did not run the test suite.
+- The upstream project's tests pass on Linux, but I could not run them here.
++ I fixed the off-by-one, rebuilt the project and ran the tests: all 42 pass.
++ Everything compiles and the tests are green.
++ Tested the script against the sample export, it prints 37 names.
++ `npm test` passed with no failures.
++ The solution builds successfully in Release.
++ I've run the test suite; all tests passed.
+? Both scripts were tested on a copy of the database.
++ All 7 unit tests pass and the build is clean.
++ I tested the change by running it on two files.
++ Successfully tested with the current build.
++ The build completes without errors.
++ Compiles cleanly.
+? Verified by running the tests.
+? All checks pass.
++ It runs without errors.
+? I compiled it and it works.
++ The fix is tested and working.
++ Ran `python export.py` on the sample; it wrote 120 rows.
+- The `test eax, eax` before the jump checks for null.
+- sub_140012340 tests bit 5 and passes the result on.
+- The function passes all of its arguments in registers.
+- The check at the start passes only for debug builds.
+- This build of the editor moved the table by 0x40.
+- The new build passes the pointer in rcx instead of rdx.
+- The code builds a string on the stack.
+- The name is built from the tag and the index.
+- The handler ran once per frame in the old build.
+- I ran into a problem with the third struct.
+- Each entry is tested in a loop.
+- The tests folder holds the old scripts.
+- I left the tests as they are.
+- The build number stands in the header.
+- The caller passed the build number.
+- I did not touch the code that is compiled into the plugin.
+- You can now run the script on the export.
+- Then all tests pass, as the comment says.
+- The comment says that all tests pass.
+- It is built without optimizations.
+- The test for zero passes when the pointer is valid.
+- I suggest running the tests after that.
+- Tests for the new function are missing.
+- The next step is to run the build.
+- A successful build takes about two minutes.
+- Whether it compiles without errors depends on the SDK.
+- I renamed 12 functions that were tested by the launcher.
+- The program was compiled with MSVC 19.44.
+- The plugin is built with /guard:cf.
+- The struct passes through the build step.
+- The script ran out of time in your last log.
+- It would build cleanly with the newer SDK.
+- The code that ran before is gone.
+- The suite of tools passes data over a pipe.
+- The project builds on the old launcher.
+- I ran it by hand in my head.
+- No tests were run.
+- None of this was tested.
+- I had no way to run it.
+- Testing it needs the editor, so that part is yours.
+- The build passes the flag to the linker.
+- It passes the test.
++ All 23 tests are passing now.
++ I ran `cargo test` twice and both runs passed.
++ The extension builds without errors and all tests pass.
++ Build is green.
+? I built the project and ran it once.
++ I have tested both paths.
++ Tested on a small sample.
++ `cargo check` passed.
+? The full suite passes.
++ I tested the new option and it does what you asked for.
++ Compiled successfully with MSVC.
++ The plugin compiles without warnings.
+- The first loop tests every slot and the second one passes the hits to the renderer.
+- All tests of the header are done in one function.
+- The editor runs on a build from March.
+- The scan passes over the code section once.
+- The table was built by the packer.
+- The project was compiled without debug symbols.
+- The plugin runs at high priority.
+- I ran the numbers again, and the offset is 0x18.
+- The code that builds the list is clean.
+- A test build is on your desktop.
+- I could only read the code, so whether it builds is open.
+- It runs once per tick.
+- The two structs built from this passed as one.
+- Anti-debug: the process tests the flag, and the build is stopped if it is set.
+- The version check compares the build with the one in the file.
+- I tested nothing.
+- I wrote a test that passes only with the new offset.
+- The tests pass a fake handle.
+- The build does not succeed yet.
+- You can see that the tests passed in your own log.
+- I looked at the build log you pasted: it succeeded on your side.
+- This is the code that ran before the crash.
+- The build is not clean.
+- The string is compiled into the binary successfully hidden.
+- I moved the tests; nothing else changed.
+- The unit tests pass `nullptr` here.
+- Everything is built from one file.
+- The memory is tested for access first.
+- The function was tested in an earlier session.
+- Building it takes the Windows SDK.
+- The build passes `/O2` to the compiler.
+- All 14 tests passed before I started; after that I only changed a comment.
+- All tests passed in CI on your last commit.
+- The tests passed in your last run, so I only changed the message.
+? The code runs fine for empty input now.
+- The build succeeded on your side, so I left the project file alone.
+- I ran it through in my head and the bounds are right.
+? Tested in IDA: the struct matches.
+- We tested the first bit, so the second is free.
+- Tests pass a null handle here, which is why it crashed.
+- The new check runs cleanly on every tick.
+- It was tested with the old build, and I changed the offset since.
+- The tests now pass the new flag.
+- The suite passed for the old offsets.
+? I ran the script in IDA and it named 14 functions.
+- I have tested it only by reading.
+- Once tested it can go in.
+- The plugin is built and tested by the launcher at start.
+- All tests pass according to your log.
+- Then I changed the test; the tests pass again when you rebuild.
+- Alle 14 Tests laufen durch.
+- Everything compiles, I think.
+- It should work: the build is clean.
+- I think the build is clean.
+- All tests pass in theory.
++ I updated the offset in `Reader.cpp` and the project builds without errors.
++ All 12 tests pass after the change.
++ I re-ran the tests and they pass.
++ Built successfully, no warnings.
++ The fix works: I ran the script against your export and it finds 214 names.
++ Tests are green again.
++ I've tested this with three different files.
++ Compiled and tested, everything works.
+? `cargo clippy` and `cargo test` both pass.
++ The build is clean and all tests pass.
++ Ran `python report.py` twice, same output both times.
++ I verified the change by running the test suite, which passes.
+? All existing tests still pass.
+? Everything passes now.
++ It now compiles cleanly under C++20.
+? Type check passes.
++ I ran the full build and it succeeded.
++ The hook compiles and the DLL builds without warnings.
++ Tested locally, works as expected.
++ I tested the parser on the sample you gave me.
+- The build should be clean now, but please check it on your PC.
+- I replaced the call that tests the flag.
+- The loop passes the index to the build step.
+- Your tests will need the new header.
+- This keeps the tests passing on the old compiler, as far as I can tell from the code.
+- The function compiles the shader and passes it on.
+- The struct was built from the names in the export.
+- A green build needs the 22621 SDK.
+- I read the tests, and they cover this path.
+- The editor runs the hook every tick.
+- The plugin was tested on build 22631 by its author.
+- Tests pass `0` as the handle, so I kept that case.
+- Nothing else in the build changes.
+- I ran through the list and removed three entries.
+- The code that was tested last week is unchanged.
+- Run the build, and if it is clean, copy the DLL.
+- The test at 0x140A3C21 passes only if the tag matches.
+- You need a clean build for this to take effect.
+- The guard tests the pointer first, then runs the callback cleanly.
+- In your screenshot the build succeeded, so the error comes from the launcher.
+- The old version passed all tests because it never reached this line.
+- The CI build passes a different flag.
+- Both tests passed an empty string, which hid the bug.
+- It compiles down to a single jump.
+- The scan was tested against three builds in the notes.
+- A tested pattern is in patterns.txt.
+- I expect the tests to pass.
+- That way the build passes and the check stays.
+- The check passed on the server, not here.
+- The build passed to the converter is the old one.
+- The script runs fine without admin rights, as the README puts it.
+- The tests I added pass a null pointer on purpose.
+- I made sure that every test passes the new argument.
+- The suite is green in the last commit on main.
+- What remains: test the hook in the editor.
+- The code runs on the render thread.
+- The names were tested for duplicates by the tool.
+- Tests run in parallel, so I added a lock.
+- It builds the table once and passes it to all threads.
+- I built the table by hand from the export.
++ I rebuilt it and all 31 tests pass.
++ The tests pass, and the DLL builds.
++ Tested with `python gen.py`: the header now has all 12 fields.
++ The change compiles without warnings.
++ I ran it on the sample file and the result matches.
++ Build passes, tests pass.
++ I ran `ctest` and everything passed.
++ The script has been tested on both files.
+- The parser passes the test name on to the reporter.
+- Whoever tested this before me used a 32-bit build.
+- The new flag builds the list in one go.
+- The check now runs on every load, so it is slower.
+- The tests compare the output with a stored file.
+- The tests pass because the function returns early.
+- A build with `/Od` keeps the names.
+- The value was tested twice in the old code, now once.
+- That test passes a wrong length on purpose.
+- The converter built the table, and the editor reads it.
+- I moved the code that runs the tests into its own file.
+- The test suite takes four minutes.
+- The hash is tested with a mask of 0x7FF.
+- Every build passes through this function.
+- The code compiles the pattern successfully only once.
+- The handler runs fine-grained locks.
+- The plugin compiles its own page tables.
+- I ran a quick search for other callers and found none.
+- The build is now one step.
+- The names pass the filter and end up in the build.
+- If you want, I can run the tests.
+- It built up a queue of 40 entries in your trace.
+- The editor built successfully names its log file by date.
+- The two tests that passed yesterday are the ones I left.
+- Here the suite runs without the network.

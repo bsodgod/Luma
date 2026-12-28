@@ -1,0 +1,7 @@
+/* Work until: a work with its conditions under it. */
+.card.dne { padding: .2rem .9rem .7rem; }
+.dne .words b, .dne .words small { white-space: normal; overflow-wrap: anywhere; }
+.dne div.row { align-items: flex-start; min-height: 0; padding: .3rem 0; border: 0; }
+.dne div.row b { font-weight: 400; }
+.dne .buttons { margin-top: .5rem; }
+.dne-unclear { color: var(--wait); }

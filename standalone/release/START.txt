@@ -1,0 +1,112 @@
+LUMA {version}: START HERE
+
+Luma is a window in which you chat with AI models and let several of them work together.
+You need Windows 10 or 11 (64-bit), the internet, and about 1.5 GB of free space.
+
+
+YOU HAVE LUMA ON THIS PC ALREADY? THEN THIS IS ALL
+
+   1. Quit the old one: hold Ctrl and press K, type quit, press Enter. Closing the window is
+      not enough.
+   2. In the opened zip, right-click the folder "Luma" and pick "Copy". Go to the place where
+      your old folder "Luma" lies (C:\ if you followed this text last time), right-click an
+      empty place there, pick "Paste", then "Replace the files in the destination".
+   3. Start Luma.exe in it. At the bottom left it says Luma {version}.
+
+   You do not sign in again, and your chats, notes, jobs and settings are still there. They do
+   not lie in the folder "Luma" but in your user folder, in ".omp", ".luma" and
+   ".ai-orchestrator". Do not delete those three. Skip the rest of this text.
+
+
+1. PUT THE FOLDER WHERE IT STAYS, AND SEE WHETHER LUMA OPENS
+
+   In the opened zip, right-click the folder "Luma" and pick "Copy". Open drive C, right-click
+   an empty place there and pick "Paste". Now it is C:\Luma. If Windows refuses that, take
+   your folder "Documents" instead. Leave Luma.exe in its folder, it needs what lies beside it.
+
+   Open the new folder and double-click Luma.exe.
+
+   - Luma's window opens: good, it runs on this PC. At the top it says "Node.js is missing",
+     and step 2 mends that. End Luma for now: hold Ctrl and press K, type quit, press Enter.
+   - A blue box says "Windows protected your PC": Windows does not know Luma, because it is
+     not signed. It does not mean that something was found. If you got the zip from your own
+     server or your own USB stick, press "More info", then "Run anyway".
+   - There is no "Run anyway", or Windows says that Smart App Control blocked it: Luma cannot
+     run on this PC as it is set now. Install nothing, change nothing, and ask first.
+
+
+2. INSTALL WHAT LUMA NEEDS
+
+   Press the Windows key, type powershell, press Enter. Copy one line at a time into that
+   window, press Enter, and wait until it is done. Windows may ask whether an installer may
+   change this PC: press "Yes". If it wants a password, it is that of the PC's administrator.
+
+   Node.js runs Luma's core. Leave this line out if Luma did not speak of Node.js in step 1:
+
+winget install -e --id OpenJS.NodeJS.24 --source winget
+
+   Git lets Luma list the files an answer changed, and undo that:
+
+winget install -e --id Git.Git --source winget
+
+   OMP is the program that talks to the models. It is 390 MB. After "Downloading" nothing
+   moves for some minutes, and that is right:
+
+$ProgressPreference='SilentlyContinue'; & ([scriptblock]::Create((irm https://omp.sh/install.ps1))) -Binary -Ref v19.8.11
+
+   It is done when a green line says "[OK] Installed omp". What it says after that, about a
+   shell or about running "omp", you do not need. Close the window.
+
+   If a winget line ends with an error: Node.js is also at https://nodejs.org/dist/latest-v24.x/
+   (the file that ends with x64.msi), and Git at https://git-scm.com.
+
+
+3. START LUMA
+
+   Double-click Luma.exe again. The line about Node.js is gone.
+   To find Luma again later, right-click its sign in the taskbar and pick "Pin to taskbar".
+
+
+4. SIGN IN
+
+   Your sign-ins do not come along from another PC. In Luma, open "Providers" and press
+   your provider under "Add an account". A black window opens.
+
+   - If your browser opens too, as for Claude and ChatGPT, sign in there. Then go back to the
+     black window.
+   - If the black window asks for an API key, paste it there and press Enter.
+
+   When the black window waits for a key ("Press any key to continue"), click into it and press
+   one. Only then does Luma show the models, and only then can you add the next provider.
+
+
+5. FIRST CHAT
+
+   Open a folder, pick a model below the message box, write something, press Enter.
+
+
+IF SOMETHING IS MISSING
+
+   "Node.js is missing" or "too old": do the Node.js line of step 2, then press "Start again".
+   "OMP is not installed": do the OMP line, then press "Refresh catalog" on "Providers".
+   "Luma's core folder is missing": you started it inside the zip, or moved Luma.exe alone.
+   Do step 1 again.
+   Still there? Quit Luma and start it again.
+
+
+GOOD TO KNOW
+
+   - Closing the window does not end Luma. To quit it, hold Ctrl and press K, type quit, press
+     Enter. Or click the small arrow next to the clock, right-click Luma's sign, "Quit Luma".
+   - This Luma is on its own. Chats, notes and jobs of another PC do not show up here. Do not
+     copy Luma's files from one PC to the other: copied jobs would run on both.
+   - Your phone: Settings, "Phone". It needs Tailscale on this PC and on the phone.
+   - Speaking to Luma: the first press on the microphone asks before it gets anything.
+   - A newer Luma later: see the top of the START.txt that comes with it.
+
+
+Luma is made by bsodgod, MIT license, see LICENSE.txt. It grew out of a project by
+Ice Cubes (IceCubesYo). The window and its core also contain work of others, see the
+folder "licenses".
+
+Luma {version}, {made}

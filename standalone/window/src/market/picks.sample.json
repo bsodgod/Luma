@@ -1,0 +1,130 @@
+{
+  "skills": [
+    {
+      "group": "Writing",
+      "title": "Minutes from notes",
+      "about": "Turns notes into minutes: decisions, tasks, who does what.",
+      "repo": "sample-known/skills",
+      "path": "skills/minutes",
+      "commit": "d05ac6c115e601df6818160e1926130efe66681a",
+      "license": "MIT",
+      "maker": "known",
+      "try": "Make minutes from these notes:",
+      "words": [ "minutes", "meeting", "call", "notes", "agenda" ],
+      "files": [
+        [ "SKILL.md", "81222ec5e590f62d950acba23c1012c872d4e0c9", 648 ]
+      ]
+    },
+    {
+      "group": "Writing",
+      "title": "A long handbook",
+      "about": "Checks a text against the rules of a long handbook.",
+      "repo": "sample-known/skills",
+      "path": "skills/long",
+      "commit": "d05ac6c115e601df6818160e1926130efe66681a",
+      "license": "MIT",
+      "maker": "known",
+      "try": "Check this text:",
+      "words": [ "handbook", "house rules", "style", "guide", "rules" ],
+      "files": [
+        [ "SKILL.md", "d348bc04d9c87feb546f7c037ce00604b5bd02d4", 45075 ]
+      ]
+    },
+    {
+      "group": "Numbers",
+      "title": "Table as a page",
+      "about": "Makes a page out of a list or a CSV file, with a table you can sort.",
+      "repo": "sample-known/skills",
+      "path": "skills/table-page",
+      "commit": "d05ac6c115e601df6818160e1926130efe66681a",
+      "license": "MIT",
+      "maker": "known",
+      "try": "Make a page with a sorted table out of @",
+      "words": [ "table", "csv", "numbers", "sort", "page" ],
+      "files": [
+        [ "SKILL.md", "b07974859e62becd97f32f14978421dda128fcea", 317 ],
+        [ "example.png", "8eac8fa565ed672f4a523de8948c491080d12c96", 69 ],
+        [ "reference/looks.md", "d21c9bbc5c2f6b921061a31820ed77f9da27134d", 135 ]
+      ]
+    },
+    {
+      "group": "Design",
+      "title": "Flow chart, mind map",
+      "about": "Draws how things hang together, as a file you can change.",
+      "repo": "sample-known/skills",
+      "path": "skills/flow-chart",
+      "commit": "d05ac6c115e601df6818160e1926130efe66681a",
+      "license": "MIT",
+      "maker": "known",
+      "try": "Draw how these steps hang together:",
+      "words": [ "flow chart", "mind map", "diagram", "draw", "steps" ],
+      "needs": "Python.",
+      "files": [
+        [ "SKILL.md", "c71da6e904c76038a146a40eb074f6a94a629874", 618 ],
+        [ "more/skill.md", "ad6eb7762fbc16961332d7cf55158101e82d83df", 124 ],
+        [ "scripts/add.py", "7fad6d4c961d7dc6b6fad4c85f26537cdba15e95", 336 ]
+      ]
+    },
+    {
+      "group": "Word, Excel, slides, PDF",
+      "title": "Word files",
+      "about": "Writes a Word file from a text.",
+      "repo": "sample-known/skills",
+      "path": "skills/word-files",
+      "commit": "d05ac6c115e601df6818160e1926130efe66681a",
+      "license": "MIT",
+      "maker": "known",
+      "try": "Make a Word file from this text:",
+      "words": [ "word", "docx", "document", "letter", "file" ],
+      "needs": "Python.",
+      "files": [
+        [ "SKILL.md", "2be0fdb47f2b62d7ad2a5554eb53cbd4b58a6f9c", 193 ],
+        [ "scripts/write.py", "100969e7ada33f4d17a505b662f3b132ab8a1f77", 46 ]
+      ]
+    }
+  ],
+  "plugins": [
+    {
+      "group": "For a field of work",
+      "title": "Writing kit",
+      "about": "Drafts texts, finds headlines and has a helper read them.",
+      "list": "work",
+      "path": "writing-kit",
+      "try": ""
+    },
+    {
+      "group": "For a field of work",
+      "title": "Numbers kit",
+      "about": "Checks sums and explains tables in plain words.",
+      "list": "work",
+      "path": "numbers-kit",
+      "try": ""
+    }
+  ],
+  "lists": [
+    {
+      "id": "community",
+      "repo": "sample-community/collection",
+      "commit": "38c9654374d9f84da79aed52dda145a30699c945",
+      "path": "docs/README.skills.md",
+      "sha": "222201a553ef1d8d6f1c4e7419b4952005907052",
+      "about": "Skills that many people wrote for one collection."
+    },
+    {
+      "id": "work",
+      "repo": "sample-known/plugins",
+      "commit": "7387f09303e14ac99cf20c03a112a51311d2ba62",
+      "path": ".claude-plugin/marketplace.json",
+      "sha": "bcc04d35945e8a4de11207c56d3abacec6e68bc9",
+      "about": "Plugins for a field of work."
+    },
+    {
+      "id": "official",
+      "repo": "sample-known/official",
+      "commit": "c49859992d33d46f741ca68e9ddc2e48213d714e",
+      "path": ".claude-plugin/marketplace.json",
+      "sha": "bcf149720caaf5ceb4bb610681972d23e22b3cd3",
+      "about": "Plugins of many makers."
+    }
+  ]
+}

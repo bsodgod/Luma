@@ -1,0 +1,9 @@
+.row.new b { font-weight: 700; }
+.work-asks { margin-bottom: 1.2rem; }
+.work-asks .ask { margin-top: .4rem; }
+/* At the top of the chats, the question and what it is about are one thing. */
+.work-asks.waits { margin: .5rem 0 .9rem; padding: .35rem .9rem .9rem; border: 1px solid color-mix(in srgb, var(--wait) 70%, transparent); border-radius: 20px; background: var(--raised); }
+.work-asks.waits .ask { margin: 0; padding: 0; border: 0; background: none; }
+.work-asks.waits .ask h2 { display: none; }
+.work-asks.waits .tool { margin-right: -.6rem; }
+.row.waits, .row-switch.waits { padding-left: .9rem; padding-right: .4rem; border: 1px solid color-mix(in srgb, var(--wait) 70%, transparent) !important; border-radius: 20px; background: var(--raised); margin-bottom: .6rem; }

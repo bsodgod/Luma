@@ -1,0 +1,43 @@
+# Given to OMP for every chat, above a project's own settings. It holds back what a project can bring along, and what no
+# chat may do by itself. What differs from chat to chat is in a second file, which `omp.rs` makes and puts after this one.
+mcp:
+  # A project's MCP servers are programs, and would start before the person has said anything.
+  enableProjectConfig: false
+retry:
+  # OMP can go on with another model when one fails. It may do that at a limit, but never because a model refused.
+  fallbackOn: usage-limit
+providers:
+  anthropic:
+    # The same, done by the maker's service.
+    serverSideFallback: false
+  # OMP would send a whole chat again every few minutes while nobody writes in it, so that the next message is cheaper.
+  cacheWarming: "off"
+async:
+  # Pictures of what runs in the background. A model draws them, and Luma does not show them.
+  widgets: false
+models:
+  # Parts of files would go to other makers, which sort them by how well they fit a search. The chat's own maker does that.
+  noJudge: true
+images:
+  # A model that cannot see pictures would get a description, made by the cheapest model of any account. Luma says it instead.
+  describeForTextModels: false
+git:
+  # In a folder without a repository OMP would look into each folder in it for one, wherever that one leads.
+  childRepoDiscovery: false
+lsp:
+  # A project can name any program as its language server, or bring its own copy of one.
+  projectConfig: false
+  localBinaries: false
+  # The person's own ones may run a project's code too, so none starts before a chat needs it.
+  lazy: true
+  # This runs the project's own checks, such as its build scripts.
+  workspaceDiagnostics: false
+computer:
+  # OMP's own way to use the computer does not go by the person's rules for apps. Luma has a tool of its own for it.
+  enabled: false
+eval:
+  # Without it OMP looks for Python as soon as a chat starts, and tries the project's own copy first.
+  js: true
+tools:
+  # Every tool by its own name, not wrapped in a shell command, so that it is plain what is used.
+  commands: false

@@ -1,0 +1,5 @@
+.many-far { margin: .8rem 0 .5rem; }
+.many-far + .meter { margin-bottom: 1rem; }
+.many-row { padding: .7rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.many-row > div { display: flex; gap: .8rem; justify-content: space-between; align-items: baseline; }
+.many-row p { margin: .2rem 0 0; }

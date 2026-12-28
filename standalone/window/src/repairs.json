@@ -1,0 +1,438 @@
+[
+  {
+    "why": "Two folders with the same name had one Vault together.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "const name = path6.basename(ws);\n  const id = slugifyProject(name);",
+    "new": "const { id, name } = ompBridge.vaultOf(cfg.vault?.projects, ws);"
+  },
+  {
+    "why": "A folder that was moved kept its old place there, so the next one of its name got the same Vault.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "const rec = registerProjectVault(c, { id, name, workspacePath: ws, setActive: false });",
+    "new": "const rec = registerProjectVault(c, { id, name, workspacePath: ws, setActive: false });\n      ompBridge.follow(rec, ws);"
+  },
+  {
+    "why": "The memory of a chat looked for it in the same way.",
+    "files": [
+      "omp-extension/luma.mjs"
+    ],
+    "old": "import { agentNameForCategory, slugifyProject } from",
+    "new": "import { agentNameForCategory, vaultOf } from"
+  },
+  {
+    "why": "The memory of a chat looked for it in the same way.",
+    "files": [
+      "omp-extension/luma.mjs"
+    ],
+    "old": "const id = match ? match[0] : slugifyProject(path.basename(path.resolve(cwd)));",
+    "new": "const id = match ? match[0] : vaultOf(projects, cwd).id;"
+  },
+  {
+    "why": "Of two accounts of one provider only the one that signed in first had its limits shown.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "const cRows = db.prepare(\"SELECT key, value, expires_at FROM cache WHERE key LIKE 'usage_cache:%'\").all();",
+    "new": "const cRows = ompBridge.newestFirst(db.prepare(\"SELECT key, value, expires_at FROM cache WHERE key LIKE 'usage_cache:%'\").all());"
+  },
+  {
+    "why": "The limits of an account that is no longer signed in stayed for a day.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "const email2 = meta.email ? String(meta.email) : null;",
+    "new": "const email2 = meta.email ? String(meta.email) : null;\n        if (ompBridge.signedOut(accounts, prov, email2)) continue;"
+  },
+  {
+    "why": "Each account has the same limits, and they were taken for one.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "const limitId = String(lim.id || lim.label || \"\");\n          const key = `${prov}|${limitId}`;",
+    "new": "const limitId = String(lim.id || lim.label || \"\");\n          const key = ompBridge.limitOf(accounts, prov, email2, limitId);"
+  },
+  {
+    "why": "The same for the limits that were read earlier.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "const limitId = String(q.limit_id || \"\");\n        const key = `${prov}|${limitId}`;",
+    "new": "const limitId = String(q.limit_id || \"\");\n        if (ompBridge.signedOut(accounts, prov, q.email)) continue;\n        const key = ompBridge.limitOf(accounts, prov, q.email || providerMeta[prov]?.email, limitId);"
+  },
+  {
+    "why": "Settings and keys that could not be read for a moment were taken for missing, and written over with the defaults.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "const raw = readJson2(file);",
+    "new": "const raw = ompBridge.readWhole(file);"
+  },
+  {
+    "why": "Settings and keys that could not be read for a moment were taken for missing, and written over with the defaults.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "const s = readJson2(secretsPath());",
+    "new": "const s = ompBridge.readWhole(secretsPath());"
+  },
+  {
+    "why": "The backend would end if they could not be read just as it starts.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "ensureOmpIntegration(PLUGIN_ROOT);\nsend({ ready: true",
+    "new": "try {\n  ensureOmpIntegration(PLUGIN_ROOT);\n} catch (e) {\n  log6(\"routes not written:\", e?.message);\n}\nsend({ ready: true"
+  },
+  {
+    "why": "Saving failed when another program had the file open for a moment.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "fs4.renameSync(tmp, file);",
+    "new": "ompBridge.swap(tmp, file);"
+  },
+  {
+    "why": "Saving failed when another program had the file open for a moment.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "fs2.renameSync(tmp, file);",
+    "new": "ompBridge.swap(tmp, file);"
+  },
+  {
+    "why": "Saving failed when another program had the file open for a moment.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "fs.renameSync(tmp, abs);",
+    "new": "ompBridge.swap(tmp, abs);"
+  },
+  {
+    "why": "Luma tells the person to connect IDA's own server, and refused its name and deleted it from OMP's file.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "\"obsidian-vault\", \"ida-pro-mcp\"]);",
+    "new": "\"obsidian-vault\"]);"
+  },
+  {
+    "why": "Luma tells the person to connect IDA's own server, and refused its name and deleted it from OMP's file.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "      if (cfg2.mcps) delete cfg2.mcps[\"ida-pro-mcp\"];\n      try {\n        const ompFile = ompMcpPath();\n        const om = readJson2(ompFile);\n        if (om?.mcpServers && \"ida-pro-mcp\" in om.mcpServers) {\n          delete om.mcpServers[\"ida-pro-mcp\"];\n          writeJsonAtomic2(ompFile, om);\n        }\n      } catch {\n      }\n      for (const c of",
+    "new": "      for (const c of"
+  },
+  {
+    "why": "A document that is not UTF-8 lost its umlauts for good at the next save.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "let raw;\n      try {\n        raw = fs.readFileSync(abs, \"utf8\");",
+    "new": "let raw;\n      try {\n        raw = ompBridge.textOf(abs);"
+  },
+  {
+    "why": "The same, and a chat was shown the keys and passwords in the Vault.",
+    "files": [
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "let raw;\n      try {\n        raw = fs.readFileSync(abs, \"utf8\");",
+    "new": "let raw;\n      try {\n        raw = ompBridge.redact(ompBridge.textOf(abs));"
+  },
+  {
+    "why": "A document that is not UTF-8 lost its umlauts for good at the next save.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "raw: fs.readFileSync(t.abs, \"utf8\")",
+    "new": "raw: ompBridge.textOf(t.abs)"
+  },
+  {
+    "why": "A document that is not UTF-8 lost its umlauts for good at the next save.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "const raw = fs.readFileSync(abs, \"utf8\");\n  const eol",
+    "new": "const raw = ompBridge.textOf(abs);\n  const eol"
+  },
+  {
+    "why": "A document that is not UTF-8 lost its umlauts for good at the next save.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "const raw = fs.readFileSync(abs, \"utf8\");\n      const r = rewriteWikilinks",
+    "new": "const raw = ompBridge.textOf(abs);\n      const r = rewriteWikilinks"
+  },
+  {
+    "why": "A document that is not UTF-8 lost its umlauts for good at the next save.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "fs.copyFileSync(abs, dst.abs);",
+    "new": "ompBridge.copyText(abs, dst.abs);"
+  },
+  {
+    "why": "A link with / in it never found the document of that title.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "return suffix.length ? byLowerPath.get(suffix[0]) : null;",
+    "new": "return suffix.length ? byLowerPath.get(suffix[0]) : pick2(byTitle.get(lt));"
+  },
+  {
+    "why": "A new name with # ^ [ ] or | broke every link to the document for good.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "if (!isFile(from.abs)) throw new Error(`Note not found: ${from.rel}`);",
+    "new": "if (!isFile(from.abs)) throw new Error(`Note not found: ${from.rel}`);\n  if (ompBridge.linkable(from.rel) && !ompBridge.linkable(to.rel)) throw new Error(\"Links cannot point to a name with # ^ [ ] or |. Choose another name.\");"
+  },
+  {
+    "why": "A renamed document kept its old name as its title.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "  invalidate(to.abs);\n  const updatedFiles = [];",
+    "new": "  invalidate(to.abs);\n  if (updateLinks) try {\n    const raw = ompBridge.textOf(to.abs);\n    const next = ompBridge.retitle(raw, baseName(from.rel), newBase);\n    if (next !== raw) atomicWrite(to.abs, next);\n  } catch (e) {\n    log(\"title not changed:\", e?.message);\n  }\n  const updatedFiles = [];"
+  },
+  {
+    "why": "A folder typed with other capitals was not known to be the Vault, which was then copied into itself.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "if (src === root) throw new Error(",
+    "new": "if (normalizeWorkspacePath(src) === normalizeWorkspacePath(root)) throw new Error("
+  },
+  {
+    "why": "A folder typed with other capitals was not known to be the Vault, which was then copied into itself.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "if (abs === root) continue;",
+    "new": "if (normalizeWorkspacePath(abs) === normalizeWorkspacePath(root)) continue;"
+  },
+  {
+    "why": "Each read of the state started OMP four times.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "const snap = await buildSnapshot({ fresh: true, projectHint, scopedToProject, unlinkedConversation });\n  return ok(summarize(snap), tab",
+    "new": "const snap = await buildSnapshot({ projectHint, scopedToProject, unlinkedConversation });\n  return ok(summarize(snap), tab"
+  },
+  {
+    "why": "Each read of the state started OMP four times.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "const data = await buildFullState(args || {});",
+    "new": "if (args?.fresh) {\n        invalidateOmpCache();\n        ompBridge.forget();\n      }\n      const data = await buildFullState(args || {});"
+  },
+  {
+    "why": "Each read of the state started OMP four times.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "function invalidateOmpCache() {\n  modelsCache = { at: 0, models: [], byProvider: {} };",
+    "new": "function invalidateOmpCache() {\n  cachedBin.at = 0;\n  modelsCache = { ...modelsCache, at: 0 };"
+  },
+  {
+    "why": "Each read of the state started OMP four times.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "openUnits: listOmpDisasmUnits(),",
+    "new": "openUnits: ompBridge.unitsOf(listOmpDisasmUnits, fresh),"
+  },
+  {
+    "why": "OMP waits up to 15 seconds for a provider that does not answer. Luma gave up after 12, had no models then, and asked again at once.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "timeout: 12e3,",
+    "new": "timeout: 4e4,"
+  },
+  {
+    "why": "OMP waits up to 15 seconds for a provider that does not answer. Luma gave up after 12, had no models then, and asked again at once.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "  const { path: bin } = findOmpBinary();\n  if (!bin) return { models: [], byProvider: {} };",
+    "new": "  const { path: bin } = findOmpBinary();\n  if (!bin) return { models: [], byProvider: {} };\n  const began = Date.now();"
+  },
+  {
+    "why": "OMP waits up to 15 seconds for a provider that does not answer. Luma gave up after 12, had no models then, and asked again at once.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "modelsCache = { at: Date.now(), models, byProvider };",
+    "new": "modelsCache = { at: ompBridge.askedAt(began), models, byProvider };"
+  },
+  {
+    "why": "OMP waits up to 15 seconds for a provider that does not answer. Luma gave up after 12, had no models then, and asked again at once.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "log3(\"omp models --json failed:\", e?.message);",
+    "new": "log3(\"omp models --json failed:\", e?.message);\n    modelsCache = { ...modelsCache, at: ompBridge.askedAt(began), failed: true };"
+  },
+  {
+    "why": "When OMP did not answer, the list of before was told as a new one.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "const r = refreshOmpModels();",
+    "new": "const r = refreshOmpModels();\n  if (modelsCache.failed) throw new Error(\"OMP did not list your models. Check your internet connection, then try again.\");"
+  },
+  {
+    "why": "OMP waits up to 15 seconds for a provider that does not answer. Luma gave up after 12, had no models then, and asked again at once.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "loginCatalog: OMP_LOGIN_PROVIDERS\n",
+    "new": "loginCatalog: OMP_LOGIN_PROVIDERS,\n      modelsFailed: !!modelsCache.failed\n"
+  },
+  {
+    "why": "OMP's helpers pushed the person's own runs out of the list, and an answer had only its end.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "runs: runs.slice(0, n).map(summarizeRun) };",
+    "new": "runs: ompBridge.newestRuns(runs, n).map(summarizeRun) };"
+  },
+  {
+    "why": "OMP's helpers pushed the person's own runs out of the list, and an answer had only its end.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "listRuns({ project: vault.activeProject, limit: 40 });",
+    "new": "listRuns({ project: vault.activeProject, limit: 80 });"
+  },
+  {
+    "why": "OMP's helpers pushed the person's own runs out of the list, and an answer had only its end.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "swarms: r.swarms.slice(0, 15), runs: r.runs.slice(0, 40) };",
+    "new": "swarms: r.swarms.slice(0, 15), runs: r.runs };"
+  },
+  {
+    "why": "OMP's helpers pushed the person's own runs out of the list, and an answer had only its end.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "return healIfDead(rec, file);",
+    "new": "return ompBridge.wholeRun(healIfDead(rec, file), file);"
+  },
+  {
+    "why": "OMP's helpers pushed the person's own runs out of the list, and an answer had only its end.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "rm(file.replace(/\\.json$/, \".prompt.txt\"));",
+    "new": "rm(file.replace(/\\.json$/, \".prompt.txt\"));\n      rm(file.replace(/\\.json$/, \".answer.txt\"));"
+  },
+  {
+    "why": "The lists of binaries ended before the database was found, and did not say so. The window shows one less than it gets. Once the list is full, the walk looks only for databases, and not for long: everything else waits for it.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "function scanWorkspaceBinaries(workspaceDir, limit = 20) {",
+    "new": "function scanWorkspaceBinaries(workspaceDir, limit = 20, more = 300) {\n  let end = 0;"
+  },
+  {
+    "why": "The lists of binaries ended before the database was found, and did not say so. The window shows one less than it gets. Once the list is full, the walk looks only for databases, and not for long: everything else waits for it.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "if (depth > 3 || found.length >= limit) return;",
+    "new": "if (depth > 3 || end && Date.now() > end) return;"
+  },
+  {
+    "why": "The lists of binaries ended before the database was found, and did not say so. The window shows one less than it gets. Once the list is full, the walk looks only for databases, and not for long: everything else waits for it.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "if (found.length >= limit) break;",
+    "new": "if (found.length >= limit && Date.now() > (end ||= Date.now() + more)) break;"
+  },
+  {
+    "why": "The lists of binaries ended before the database was found, and did not say so. The window shows one less than it gets.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "if (!BIN_EXTS.has(ext)) continue;",
+    "new": "if (!BIN_EXTS.has(ext) || found.length >= limit && ![\".i64\", \".idb\", \".bndb\"].includes(ext)) continue;"
+  },
+  {
+    "why": "The lists of binaries ended before the database was found, and did not say so. The window shows one less than it gets.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "b.mtimeMs - a.mtimeMs);\n  return found;",
+    "new": "b.mtimeMs - a.mtimeMs);\n  return found.slice(0, limit);"
+  },
+  {
+    "why": "The lists of binaries ended before the database was found, and did not say so. The window shows one less than it gets.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "scanWorkspaceBinaries(workspaceDir, 20)",
+    "new": "scanWorkspaceBinaries(workspaceDir, 21)"
+  },
+  {
+    "why": "The lists of binaries ended before the database was found, and did not say so. The window shows one less than it gets.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs"
+    ],
+    "old": "scanWorkspaceBinaries(dir, 40)",
+    "new": "scanWorkspaceBinaries(dir, 41, 3e3)"
+  },
+  {
+    "why": "A chat could put a key or a password into the Vault, and could take out one that it was not shown.",
+    "files": [
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "function atomicWrite(abs, content) {\n",
+    "new": "function atomicWrite(abs, content) {\n  ompBridge.keepKeys(abs, content);\n"
+  },
+  {
+    "why": "A chat could put a key or a password into the Vault, and could take out one that it was not shown.",
+    "files": [
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "  fs.unlinkSync(abs);\n  invalidate(abs);",
+    "new": "  ompBridge.keepKeys(abs, \"\");\n  fs.unlinkSync(abs);\n  invalidate(abs);"
+  },
+  {
+    "why": "What a model said that a helper's step is for stood there in place of what it really was.",
+    "files": ["mcp-app/dist/omp-bridge.mjs"],
+    "old": "const summary = intent || (argStr ? `${tName}: ${argStr}` : `Tool: ${tName}`);",
+    "new": "const summary = argStr ? `${tName}: ${argStr}` : `Tool: ${tName}`;"
+  }
+]

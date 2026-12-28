@@ -1,0 +1,11 @@
+/* A plan before anything is changed. Nothing of it is cut off. */
+.ahd { align-items: flex-start; }
+.ahd .words b, .ahd .words small { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.ahd .words b { font-weight: 400; }
+.ahd .words small > * { display: block; }
+.ahd .words code { font: .75rem/1.6 var(--mono); }
+.ahd.off .words b { color: var(--dim); text-decoration: line-through; }
+.ahd-foot { padding: .7rem var(--r) calc(env(safe-area-inset-bottom) + 14px) var(--l); border-top: 1px solid var(--line); }
+.ahd-foot[hidden] { display: none; }
+.ahd-foot p { margin: 0 0 .4rem; }
+.ahd-foot .row-buttons { gap: .6rem; }

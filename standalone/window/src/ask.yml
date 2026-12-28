@@ -1,0 +1,48 @@
+# Given to OMP for every chat that asks before changes. OMP puts it above a project's own
+# settings, so no file in a project can turn the questions off.
+disassembler:
+  # To read one function of a program OMP starts Python, and tries the project's own copy first.
+  backend: none
+lsp:
+  # A yes to a change would also start language servers in the project, and those can run its code.
+  diagnosticsOnWrite: false
+  diagnosticsOnEdit: false
+  formatOnWrite: false
+bash:
+  patterns:
+    - match: "*"
+      approval: prompt
+tools:
+  approval:
+    ast_edit: prompt
+    bash: prompt
+    browser: prompt
+    computer: prompt
+    # The question names the program to look into, but a project's files can name any other as the debugger.
+    debug: deny
+    edit: prompt
+    eval: prompt
+    generate_image: prompt
+    github: prompt
+    gitlab: prompt
+    learn: prompt
+    lsp: prompt
+    manage_skill: prompt
+    memory_edit: prompt
+    retain: prompt
+    security_publish: prompt
+    # The agents it starts are never asked about. What they may do is in `guard.mjs`.
+    task: prompt
+    tts: prompt
+    vibe_send: prompt
+    vibe_spawn: prompt
+    write: prompt
+    # Looking into the project's own Vault changes none of its notes. At most it makes the Vault's empty folders.
+    history_read: allow
+    history_search: allow
+    mcp__luma_vault_brief: allow
+    mcp__luma_vault_list: allow
+    mcp__luma_vault_read: allow
+    mcp__luma_vault_search: allow
+    # It asks by itself, about each app and in plain words. See `computer/computer.mjs`.
+    use_computer: allow

@@ -1,0 +1,3 @@
+# Luma looks for keys with this. A provider that is switched off in OMP can still have one.
+disabledProviders: []
+enabledModels: []

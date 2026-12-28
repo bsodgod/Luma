@@ -1,0 +1,6 @@
+.plan-shares { display: grid; gap: .3rem; }
+.plan-shares > div { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.plan-shares .ray { min-height: 0; }
+.plan-shares span { overflow-wrap: anywhere; }
+.plan-lost { color: var(--wait); }
+.plan-first { min-height: 44px; }
