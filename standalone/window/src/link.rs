@@ -17,7 +17,8 @@ use std::time::Duration;
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, PIPE_ACCESS_OUTBOUND};
 use windows_sys::Win32::System::JobObjects::{
-    AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation, SetInformationJobObject,
+    AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+    JobObjectBasicAccountingInformation, JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject, TerminateJobObject,
 };
 use windows_sys::Win32::System::Pipes::{CreateNamedPipeW, PIPE_REJECT_REMOTE_CLIENTS};
 use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
@@ -248,6 +249,27 @@ fn everything() -> &'static Job {
     static ALL: OnceLock<Job> = OnceLock::new();
     // SAFETY: a plain call without a name or rights.
     ALL.get_or_init(|| Job(unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) }))
+}
+
+/// Ends all that is tied to this program, as its own end would, for when their files have to be free before that. They have
+/// a moment to end by themselves.
+pub fn end_all() {
+    let all = everything().0;
+    if all.is_null() {
+        return;
+    }
+    let left = || {
+        let mut said = JOBOBJECT_BASIC_ACCOUNTING_INFORMATION::default();
+        // SAFETY: the struct is as large as said, and the handle stays open.
+        let known = unsafe { QueryInformationJobObject(all, JobObjectBasicAccountingInformation, (&raw mut said).cast(), size_of_val(&said) as u32, std::ptr::null_mut()) } != 0;
+        known && said.ActiveProcesses > 0
+    };
+    let wait = || (0..20).any(|_| !left() || { std::thread::sleep(Duration::from_millis(100)); false });
+    if !wait() {
+        // SAFETY: as above.
+        unsafe { TerminateJobObject(all, 0) };
+        wait();
+    }
 }
 
 /// Whether a process is tied to this program, or was started by one that is, also if that one is gone by now.

@@ -70,6 +70,7 @@ mod swarm;
 mod swarmwatch;
 mod tray;
 mod undo;
+mod update;
 mod usage;
 mod vault;
 mod versus;
@@ -800,6 +801,11 @@ impl Luma {
 
     /// Whether Luma can end now. It asks first if that would stop something.
     fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.may_end(false, window, cx)
+    }
+
+    /// The same, also for a `fresh` start with a new version.
+    fn may_end(&mut self, fresh: bool, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let mut busy = self.chats.iter().filter(|c| c.running() && !self.in_swarm(c)).map(|c| c.known.hidden).peekable();
         // A chat that a feature hides has no name the person knows, such as a second look at an answer.
         let chat = busy.peek().is_some().then(|| if busy.all(|hidden| hidden) { "A model still works in the background. Closing stops it." } else { "A chat is still answering. Closing stops it, and you can go on with it next time." });
@@ -810,10 +816,16 @@ impl Luma {
         let more = features::ALL.iter().filter_map(|f| f.loses).filter_map(|loses| loses(self, cx));
         let what: Vec<String> = what.into_iter().flatten().map(String::from).chain(more).collect();
         if what.is_empty() {
+            if fresh {
+                self.update_next();
+            }
             self.each(|f| f.closes, window, cx);
             return true;
         }
-        let act = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+        let act = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+            if fresh {
+                this.update_next();
+            }
             this.each(|f| f.closes, window, cx);
             this.stop_all(window, cx);
             cx.spawn_in(window, async move |this, cx| {
@@ -829,7 +841,8 @@ impl Luma {
             })
             .detach();
         };
-        self.confirm("Close Luma?", what.join(" "), "Close Luma", act, cx);
+        let (title, yes) = if fresh { ("Relaunch Luma?", "Relaunch") } else { ("Close Luma?", "Close Luma") };
+        self.confirm(title, what.join(" "), yes, act, cx);
         false
     }
 
@@ -1064,6 +1077,7 @@ impl Luma {
                     .gap(px(2.))
                     .children(lines.into_iter().map(|l| l.1)),
             ).child(more_below(scroll)))
+            .children(self.update_button(icons, cx))
             .when(!icons, |d| d.child(small().px(px(18.)).py(px(9.)).text_size(px(11.)).child(concat!("Luma ", env!("CARGO_PKG_VERSION")))))
     }
 
@@ -1357,6 +1371,7 @@ fn main() {
         }
     });
     leave();
+    update::finish();
 }
 
 /// What the end of Luma must not leave behind. The sign goes first, as the way out of Tailscale can take seconds.

@@ -13,7 +13,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 static UNREAD: Mutex<Option<BTreeMap<PathBuf, Option<PathBuf>>>> = Mutex::new(Some(BTreeMap::new()));
 
 /// What the person knows such a file as. That of permissions is not here: its page says it.
-const NAMES: [(&str, &str); 23] = [
+const NAMES: [(&str, &str); 24] = [
     ("ahead", "the plans in your chats"),
     ("changed", "the notes about changed files"),
     ("check", "your checks"),
@@ -34,6 +34,7 @@ const NAMES: [(&str, &str); 23] = [
     ("skills", "your settings for skills"),
     ("swarm", "your settings for swarms"),
     ("swarmwatch", "your settings for watching swarms"),
+    ("update", "your choice about newer versions"),
     ("usage", "your settings for usage"),
     ("versus", "your comparisons side by side"),
     ("work", "the list of work"),

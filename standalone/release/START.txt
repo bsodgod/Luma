@@ -6,6 +6,9 @@ You need Windows 10 or 11 (64-bit), the internet, and about 1.5 GB of free space
 
 YOU HAVE LUMA ON THIS PC ALREADY? THEN THIS IS ALL
 
+   If "Relaunch to update" stands at the bottom left of your Luma, press it, and you are done.
+   Otherwise:
+
    1. Quit the old one: hold Ctrl and press K, type quit, press Enter. Closing the window is
       not enough.
    2. In the opened zip, right-click the folder "Luma" and pick "Copy". Go to the place where
@@ -102,7 +105,7 @@ GOOD TO KNOW
      copy Luma's files from one PC to the other: copied jobs would run on both.
    - Your phone: Settings, "Phone". It needs Tailscale on this PC and on the phone.
    - Speaking to Luma: the first press on the microphone asks before it gets anything.
-   - A newer Luma later: see the top of the START.txt that comes with it.
+   - A newer Luma later: "Relaunch to update" appears at the bottom left. Press it.
 
 
 Luma is made by bsodgod, MIT license, see LICENSE.txt. It grew out of a project by

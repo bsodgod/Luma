@@ -8,7 +8,7 @@ mod page;
 mod pipe;
 mod say;
 
-pub use say::{cannot, said, tell};
+pub use say::{cannot, renewed, said, tell};
 
 use crate::board::{place, wait::needs_you};
 use crate::chat::Chat;

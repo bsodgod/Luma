@@ -1,7 +1,7 @@
 //! Luma's own backend: finds it, starts it, and the parts of its state the pages read.
 
 use crate::apikeys::{self, Keys, One};
-use crate::link::{CREATE_NO_WINDOW, Link};
+use crate::link::{CREATE_NO_WINDOW, Job, Link};
 use crate::{disasm, keep, notes, settings, swarm, usage};
 use futures::channel::mpsc;
 use serde::{Deserialize, Deserializer};
@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant, SystemTime};
 
-const SCRIPT: &str = "core/mcp-app/dist/hub-rpc.mjs";
+pub const SCRIPT: &str = "core/mcp-app/dist/hub-rpc.mjs";
 
 fn var(name: &str) -> Option<PathBuf> {
     std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
@@ -249,7 +249,17 @@ fn set_aside(agent: &Path) -> Option<String> {
 
 /// Runs a program to its end, but no longer than this.
 pub fn finish(mut command: Command, most: Duration) -> std::io::Result<Output> {
-    let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+    wait(command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?, most)
+}
+
+/// The same for one that must not outlive Luma, and that starts nothing which has to stay.
+pub fn finish_tied(mut command: Command, most: Duration) -> std::io::Result<Output> {
+    let child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+    let _tied = Job::around(&child);
+    wait(child, most)
+}
+
+fn wait(mut child: Child, most: Duration) -> std::io::Result<Output> {
     let read = |mut from: Box<dyn Read + Send>| {
         let (send, all) = std::sync::mpsc::channel();
         std::thread::spawn(move || {

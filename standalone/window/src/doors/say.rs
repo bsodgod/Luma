@@ -222,6 +222,11 @@ fn start() -> std::io::Result<()> {
     launch(&std::env::current_exe()?, desk::QUIET, &hub::home(), fresh.as_ref())
 }
 
+/// Starts the new version of Luma, with its window in front.
+pub fn renewed(own: &Path) -> std::io::Result<()> {
+    launch(own, "", &hub::home(), None)
+}
+
 /// Starts a program on its own: it does not end with this one, and holds nothing of it.
 fn launch(own: &Path, words: &str, folder: &Path, fresh: Option<&Surroundings>) -> std::io::Result<()> {
     let (program, folder) = (wide(&own.display().to_string()), wide(&folder.display().to_string()));

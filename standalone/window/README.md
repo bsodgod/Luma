@@ -52,7 +52,19 @@ Unpack the zip and follow `START.txt` in it. Skip "What you need" and "Install",
 
 ### Updating
 
-Quit Luma first: Ctrl+K, type `quit`, Enter. Closing the window is not enough. Then copy the new
+If there is a newer release, "Relaunch to update" stands at the bottom left, above Luma's version. A
+press loads it from GitHub, ends Luma, puts the new version in the place of the old one and starts
+it. If something is still at work or not saved, Luma asks before it ends.
+
+- Before anything is replaced, the file is compared with the sum that GitHub took of it. If the
+  loading, the check or the exchange fails, the old version stays and Luma says why.
+- Only what comes with Luma is replaced. Other files in the folder stay.
+- Luma asks GitHub at the start and every hour whether there is a newer one. GitHub sees your
+  internet address, and nothing else about you. To switch it off: Settings, "Notices and power",
+  "Look for a newer Luma". To look at once: "Check now" below it, or Ctrl+K, "Look for a newer Luma".
+- Luma has to be allowed to write in its own folder. In `C:\Program Files` it is not.
+
+Luma 0.3.0 and older do not have the button. **By hand** it goes like this: quit Luma first: Ctrl+K, type `quit`, Enter. Closing the window is not enough. Then copy the new
 folder `Luma` over the old one, let Windows replace the files, and start `Luma.exe`.
 
 Your sign-ins, chats, swarms, jobs, notes, routes and settings do not lie in that folder but in your
@@ -1947,6 +1959,7 @@ you.
 | `.luma\skills-seen.json` | Which skills on this PC you know, so that Luma can mark a new one |
 | `.luma\shelf` | Copies of the pictures on the shelf. Its tables and charts are in `history.db` |
 | `.luma\swarmwatch.json` | How many agents may work at once, and whether they leave notes |
+| `.luma\update.json` | Whether Luma looks for newer versions, and what came of the last update |
 | `.luma\*.json`, the others | Goals and conditions, choices of single features, and what stands unsent in the small box, as plain text |
 | `.luma\goto.json`, `ida-windows` | The programs you had open in IDA, which one you picked when Luma asked, and which ones a chat is about. In the folder, small files for each IDA that runs |
 | `.luma\ida` | What agents changed in IDA: their whole scripts and IDA's replies, as plain text |
@@ -1999,10 +2012,11 @@ and the programs that were taken apart take.
 
 ## Update
 
-**With the zip:** quit Luma, put the new folder over the old one, and start it. Your chats and
-settings lie elsewhere.
+**With the zip:** press "Relaunch to update" at the bottom left when it is there, or quit Luma, put
+the new folder over the old one, and start it. Your chats and settings lie elsewhere. See
+[Updating](#updating).
 
-**If you build it yourself:** quit Luma, get the new files into the same folder (`git pull`, if you
+**If you build it yourself:** the button is not there. Quit Luma, get the new files into the same folder (`git pull`, if you
 cloned it), and run `cargo build --release` in `standalone\window` again. If the folder moved, run
 `shortcut.ps1` again. `target\release\build` can go again afterwards, as under "Install".
 
@@ -2151,6 +2165,7 @@ The files in `src/`:
 | `apikeys/` | Which API keys may be used: the list in Settings, and `wall.mjs`, which runs inside OMP and holds to it |
 | `cyber.rs` | Which models have cyber access, and the mark that says so |
 | `notes.rs` | Notes given to chats and agents |
+| `update.rs` | Newer versions: asking GitHub, loading and checking the zip, and the exchange after Luma has ended. Only for a Luma that lies beside `START.txt` and `core` |
 | `usage.rs` | What was used, and plan limits |
 | `usage/fresh.rs` | Asks OMP for the plan limits of now |
 | `usage.mjs`, `usage/took.rs` | Who took how much, from the history |
@@ -2219,3 +2234,8 @@ with Node 24 and in a folder where nobody else works
 `node standalone/release/make.mjs --words "names,of,your,other,projects"`. It builds, looks for
 private things and for those names, gathers the licenses, starts the result in a home of its own,
 and leaves a zip in `standalone/window/target/pack`. At the end it prints the line for the tag.
+
+"Relaunch to update" takes the release that GitHub shows as the latest. So the tag has to be
+`window-v` with the version, the file `Luma-` with the version and `.zip`, and the release neither a
+draft nor a pre-release. A test window (`--features driver`) asks the address in
+`LUMA_TEST_UPDATES` in place of GitHub.

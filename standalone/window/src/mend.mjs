@@ -107,9 +107,9 @@ function rows(db, table, key, take) {
 /** Writes all that can be read of the file `from` into the new file `to`, and the words for the person with it. `name` is what
  * the damaged one will be called. */
 function save(from, to, name) {
-  const old = new DatabaseSync(from, { readOnly: true }), now = new DatabaseSync(to);
+  const old = new DatabaseSync(from, { readOnly: true, defensive: false }), now = new DatabaseSync(to);
   try {
-    // Without this SQLite reads nothing at all if one line in its list of tables is damaged.
+    // Without this SQLite reads nothing at all if one line in its list of tables is damaged. Newer versions of Node allow it only if they are told so above.
     old.exec("PRAGMA writable_schema = ON");
     const tables = [], ask = sql => { try { return Number(Object.values(old.prepare(sql).get())[0]); } catch { return 0; } };
     rows(old, "sqlite_master", null, t => tables.push(t));

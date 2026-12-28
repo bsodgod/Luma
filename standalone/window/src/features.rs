@@ -282,6 +282,7 @@ pub static ALL: &[&Feature] = &[
     // Its keys give way to those that the person gave to something else.
     &crate::hop::FEATURE,
     &crate::wisp::FEATURE,
+    &crate::update::FEATURE,
 ];
 
 /// The feature whose own thing this is, by the id of its row or its notice.
@@ -332,6 +333,7 @@ pub struct Parts {
     pub trail: crate::chat::trail::Trail,
     pub hop: crate::hop::Hop,
     pub wisp: crate::wisp::Wisp,
+    pub update: crate::update::Update,
 }
 
 impl Parts {
@@ -373,6 +375,7 @@ impl Parts {
             trail: crate::chat::trail::Trail::new(window, cx),
             hop: crate::hop::Hop::new(window, cx),
             wisp: Default::default(),
+            update: crate::update::Update::new(),
         }
     }
 }
