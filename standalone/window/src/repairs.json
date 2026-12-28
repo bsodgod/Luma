@@ -180,8 +180,8 @@
       "mcp-app/dist/hub-rpc.mjs",
       "mcp-app/dist/server.mjs"
     ],
-    "old": "const raw = fs.readFileSync(abs, \"utf8\");\n      const r = rewriteWikilinks",
-    "new": "const raw = ompBridge.textOf(abs);\n      const r = rewriteWikilinks"
+    "old": "const raw = fs.readFileSync(abs, \"utf8\");\n      const r = rewriteWikilinks(raw, mapTarget);\n      if (r.changed) {\n        atomicWrite(abs, r.text);\n        updatedFiles.push(rel);\n        updatedLinks += r.changed;\n      }\n",
+    "new": "const done = ompBridge.settled(() => {\n        const raw = ompBridge.textOf(abs);\n        const r = ompBridge.relink(rewriteWikilinks(raw, mapTarget), walkLines, maskCode, { own: n.path, ownNow: rel, from: from.rel, to: to.rel, byPath: s.byPath, resolve: s.resolve });\n        if (r.changed) atomicWrite(abs, r.text);\n        return r.changed;\n      });\n      if (done) {\n        updatedFiles.push(rel);\n        updatedLinks += done;\n      }\n"
   },
   {
     "why": "A document that is not UTF-8 lost its umlauts for good at the next save.",
@@ -419,7 +419,7 @@
       "mcp-app/dist/server.mjs"
     ],
     "old": "function atomicWrite(abs, content) {\n",
-    "new": "function atomicWrite(abs, content) {\n  ompBridge.keepKeys(abs, content);\n"
+    "new": "function atomicWrite(abs, content) {\n  ompBridge.keepKeys(abs, content);\n  const known = ompBridge.knows(abs);\n"
   },
   {
     "why": "A chat could put a key or a password into the Vault, and could take out one that it was not shown.",
@@ -434,5 +434,122 @@
     "files": ["mcp-app/dist/omp-bridge.mjs"],
     "old": "const summary = intent || (argStr ? `${tName}: ${argStr}` : `Tool: ${tName}`);",
     "new": "const summary = argStr ? `${tName}: ${argStr}` : `Tool: ${tName}`;"
+  },
+  {
+    "why": "Two chats that wrote at the same moment took each other's changes out again.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "function patchVaultNote(vaultRoot, relPath, oldText, newText) {\n",
+    "new": "function patchVaultNote(...all) {\n  return ompBridge.locked(() => ompBridge.settled(() => patchVaultNoteNow(...all)));\n}\nfunction patchVaultNoteNow(vaultRoot, relPath, oldText, newText) {\n"
+  },
+  {
+    "why": "Two chats that wrote at the same moment took each other's changes out again.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "function appendVaultNote(vaultRoot, relPath, content, { heading } = {}) {\n",
+    "new": "function appendVaultNote(...all) {\n  return ompBridge.locked(() => ompBridge.settled(() => appendVaultNoteNow(...all)));\n}\nfunction appendVaultNoteNow(vaultRoot, relPath, content, { heading } = {}) {\n"
+  },
+  {
+    "why": "Two chats that wrote at the same moment took each other's changes out again.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "function renameVaultNote(vaultRoot, oldPath, newPath, { updateLinks = true } = {}) {\n",
+    "new": "function renameVaultNote(...all) {\n  return ompBridge.locked(() => renameVaultNoteNow(...all));\n}\nfunction renameVaultNoteNow(vaultRoot, oldPath, newPath, { updateLinks = true } = {}) {\n"
+  },
+  {
+    "why": "Two chats that wrote at the same moment took each other's changes out again.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "function deleteVaultNote(vaultRoot, relPath) {\n",
+    "new": "function deleteVaultNote(...all) {\n  return ompBridge.locked(() => deleteVaultNoteNow(...all));\n}\nfunction deleteVaultNoteNow(vaultRoot, relPath) {\n"
+  },
+  {
+    "why": "Two chats that wrote at the same moment took each other's changes out again.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "function writeVaultNote(vaultRoot, relPath, content, { overwrite = true } = {}) {\n",
+    "new": "function writeVaultNote(...all) {\n  return ompBridge.locked(() => writeVaultNoteNow(...all));\n}\nfunction writeVaultNoteNow(vaultRoot, relPath, content, { overwrite = true } = {}) {\n"
+  },
+  {
+    "why": "Two chats that wrote at the same moment took each other's changes out again.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "function importFromDirectory(vaultRoot, sourceDir, { overwrite = false } = {}) {\n",
+    "new": "function importFromDirectory(...all) {\n  return ompBridge.locked(() => importFromDirectoryNow(...all));\n}\nfunction importFromDirectoryNow(vaultRoot, sourceDir, { overwrite = false } = {}) {\n"
+  },
+  {
+    "why": "Two chats that wrote at the same moment took each other's changes out again.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "function setMcpSecret(id, key, value) {\n",
+    "new": "function setMcpSecret(...all) {\n  return ompBridge.locked(() => setMcpSecretNow(...all));\n}\nfunction setMcpSecretNow(id, key, value) {\n"
+  },
+  {
+    "why": "Two chats that wrote at the same moment took each other's changes out again.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "function deleteMcpSecrets(id) {\n",
+    "new": "function deleteMcpSecrets(...all) {\n  return ompBridge.locked(() => deleteMcpSecretsNow(...all));\n}\nfunction deleteMcpSecretsNow(id) {\n"
+  },
+  {
+    "why": "Two chats that wrote at the same moment took each other's changes out again.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "  const cfg = loadConfig();\n  const r = fn(cfg);\n  const next = normalizeConfig(cfg);\n  writeJsonAtomic2(configPath(), next);\n",
+    "new": "  const { r, next } = ompBridge.locked(() => {\n    const cfg = loadConfig();\n    const r = fn(cfg);\n    const next = normalizeConfig(cfg);\n    writeJsonAtomic2(configPath(), next);\n    return { r, next };\n  });\n"
+  },
+  {
+    "why": "A chat that wrote a whole document took out what another one had put into it meanwhile.",
+    "files": ["mcp-app/dist/server.mjs"],
+    "old": "  atomicWrite(abs, content);\n  return { path: rel, created: !existed,",
+    "new": "  if (existed) ompBridge.mayReplace(abs, rel);\n  atomicWrite(abs, content);\n  return { path: rel, created: !existed,"
+  },
+  {
+    "why": "A chat that wrote a whole document took out what another one had put into it meanwhile.",
+    "files": ["mcp-app/dist/server.mjs"],
+    "old": "    throw e;\n  }\n  invalidate(abs);\n}\n",
+    "new": "    throw e;\n  }\n  invalidate(abs);\n  if (known) ompBridge.saw(abs);\n}\n"
+  },
+  {
+    "why": "A chat that wrote a whole document took out what another one had put into it meanwhile.",
+    "files": ["mcp-app/dist/server.mjs"],
+    "old": "  const { rel } = locate(vaultRoot, relPath, s);\n",
+    "new": "  const { rel, abs } = locate(vaultRoot, relPath, s);\n"
+  },
+  {
+    "why": "A chat that wrote a whole document took out what another one had put into it meanwhile.",
+    "files": ["mcp-app/dist/server.mjs"],
+    "old": "  const content = lines.slice(from - 1, to).join(\"\\n\");\n",
+    "new": "  const content = lines.slice(from - 1, to).join(\"\\n\");\n  if (from === 1 && to === lines.length) ompBridge.saw(abs, n.updatedAt);\n"
+  },
+  {
+    "why": "Only [[links]] counted, so documents that name each other in another way stood alone.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "  const outgoingRaw = extractWikilinks(raw);\n",
+    "new": "  const outgoingRaw = extractWikilinks(raw);\n  const outgoingFiles = ompBridge.fileLinks(walkLines(raw), maskCode);\n"
+  },
+  {
+    "why": "Only [[links]] counted, so documents that name each other in another way stood alone.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "    outgoingRaw,\n    wordCount",
+    "new": "    outgoingRaw,\n    outgoingFiles,\n    wordCount"
+  },
+  {
+    "why": "Only [[links]] counted, so documents that name each other in another way stood alone.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "    for (const l of n.outgoingRaw) {\n      const resolvedPath = resolve(l.target);",
+    "new": "    for (const l of [...n.outgoingRaw, ...ompBridge.files(n, byPath, resolve)]) {\n      const resolvedPath = l.resolvedPath ?? resolve(l.target);"
+  },
+  {
+    "why": "Such links led nowhere after a document was moved.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "s.notes.filter((n) => n.links.some((l) => l.resolvedPath === from.rel))",
+    "new": "s.notes.filter((n) => n.path === from.rel || n.links.some((l) => l.resolvedPath === from.rel) || ompBridge.leads(n, from.rel, s))"
+  },
+  {
+    "why": "A chat was not told which documents its new one belongs to.",
+    "files": ["mcp-app/dist/server.mjs"],
+    "old": "  return ok(`${r.created ? \"Created\" : \"Updated\"} ${r.path} (${r.sizeBytes} bytes).`, r);",
+    "new": "  return ok(`${r.created ? \"Created\" : \"Updated\"} ${r.path} (${r.sizeBytes} bytes).${ompBridge.hint(scanCore(s.root), r.path)}`, r);"
+  },
+  {
+    "why": "A separate copy of a folder, in which agents work, got a Vault of its own.",
+    "files": [
+      "mcp-app/dist/hub-rpc.mjs",
+      "mcp-app/dist/server.mjs"
+    ],
+    "old": "const hint = typeof projectHint === \"string\" ? projectHint.trim() : \"\";",
+    "new": "const hint = ompBridge.original(typeof projectHint === \"string\" ? projectHint.trim() : \"\");"
   }
 ]

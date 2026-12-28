@@ -7,6 +7,7 @@ mod said;
 pub use plan::{MOST, Wish};
 pub use said::{ADDS, Got, Hears, NOTE, NOTES, Posted, Said};
 
+use crate::apart::Apart;
 use crate::board::wait::may_follow;
 use crate::changed::told::makes;
 use crate::hub::same_maker;
@@ -198,6 +199,15 @@ pub struct Squad {
     /// The skills that the person picked for it, by name, and those of them that its members have. Those are found out
     /// again each time it goes on.
     pub with: Vec<String>,
+    /// It works in a separate copy of the folder.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub apart: Option<Apart>,
+    /// Nothing was changed in that.
+    #[serde(skip)]
+    pub blank: bool,
+    /// It is a single agent without a lead, and this is how hard that thinks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub alone: Option<String>,
     #[serde(skip)]
     pub usable: Vec<String>,
 }
@@ -439,6 +449,20 @@ impl Squad {
     /// Some of its models may still change files, also when it takes on nothing new.
     pub fn at_work(&self) -> bool {
         self.active() || self.working() > 0
+    }
+
+    /// The folder in which its members work. For everything but files it belongs to `project`.
+    pub fn place(&self) -> &str {
+        self.apart.as_ref().filter(|a| a.there()).map_or(&self.project, |a| &a.place)
+    }
+
+    pub fn in_copy(&self) -> bool {
+        self.apart.as_ref().is_some_and(Apart::there)
+    }
+
+    /// Whether what it changed still waits in a copy.
+    pub fn kept_apart(&self) -> bool {
+        self.in_copy() && !self.blank
     }
 
     /// It ended, well or not. One that waits is neither active nor over.
@@ -830,9 +854,10 @@ impl Squad {
         who > 0 && open && self.member(who).is_some_and(Member::undecided)
     }
 
-    /// Whether a new swarm may go on from this one. The goal that its lead refused is not passed on.
+    /// Whether a new swarm may go on from this one. The goal that its lead refused is not passed on, and what waits in a
+    /// copy is not in the folder yet.
     pub fn can_follow(&self) -> bool {
-        self.over() && !self.lead.refused
+        self.over() && !self.lead.refused && !self.kept_apart()
     }
 
     /// What the person does with such a part: writes its result, or has the swarm go on without it.
@@ -1020,7 +1045,8 @@ impl Squad {
                 } else if room.busy.contains(&a.chat) {
                     busy = true;
                 } else if room.takes(&self.agents, &a.model) {
-                    let (hint, part) = (ways.iter().find(|w| w.id == a.route).map_or("", |w| &w.hint), format!("Your part: {}\n\n{}{}", a.title, a.task, a.anew()));
+                    let part = if self.alone.is_some() { String::new() } else { format!("Your part: {}\n\n", a.title) };
+                    let (hint, part) = (ways.iter().find(|w| w.id == a.route).map_or("", |w| &w.hint), format!("{part}{}{}", a.task, a.anew()));
                     let (rules, mode) = (self.agent_prompt(i, hint), self.may(i + 1));
                     jobs.push(Job::new(i + 1, part + &self.adds(i + 1), rules, mode));
                     self.agents[i].state = State::Running;
@@ -1033,6 +1059,12 @@ impl Squad {
                 self.wait_for_plan();
             } else if any(State::Waiting) || self.agents.iter().any(Member::undecided) {
                 self.pause(Why::Refused);
+            } else if any(State::Done) && self.alone.is_some() {
+                // There is nothing to join. What it said stands for all.
+                self.lead.reply = self.agents.iter().rev().find(|a| a.state == State::Done).map(|a| a.reply.clone()).unwrap_or_default();
+                self.lead.state = State::Done;
+                self.turn(Phase::Done);
+                return jobs;
             } else if any(State::Done) {
                 (self.phase, self.lead.state) = (Phase::Finishing, State::Waiting);
             } else if self.agents.iter().any(|a| a.state == State::Failed || a.left) {
@@ -1142,6 +1174,9 @@ End your reply with a JSON array and nothing after it. "after" holds positions i
     fn agent_prompt(&self, i: usize, hint: &str) -> String {
         let care = if self.may(i + 1) == Mode::Read { "Change nothing." } else { "Change only the files it names, leave unfinished work of others alone, and run nothing that touches the whole folder, such as git stash, checkout or commit." };
         let hint = if hint.trim().is_empty() { String::new() } else { format!("{}\n\n", hint.trim()) };
+        if self.alone.is_some() {
+            return format!("{hint}Work on this by yourself until it is done.{} End with a short report: what you did, which files, what you ran to check it and what came out. If you could not do it, start the last line of the report with BLOCKED: and the reason.", self.with_skills(" "));
+        }
         let mut before = self.reports(&self.agents[i].after);
         // That one of them refused in part is only found when this is on its way.
         if !before.is_empty() {
@@ -1206,6 +1241,36 @@ mod tests {
         assert!(jobs.len() == 1 && jobs[0].who == 0 && jobs[0].mode == Mode::Read && jobs[0].prompt.contains("testing (testing, b/two)"));
         s.ended(0, said(State::Done, PLAN), &ways());
         s
+    }
+
+    #[test]
+    fn a_single_agent_needs_no_lead() {
+        let agent = super::Member { title: "Tidy".into(), route: "coding".into(), task: "Tidy up".into(), model: "a/one".into(), ..Default::default() };
+        let mut s = Squad { goal: "Tidy up".into(), size: 1, phase: Phase::Working, agents: vec![agent], alone: Some("deep".into()), ..Default::default() };
+        s.lead.state = State::Done;
+        let jobs = s.due(8, &ways());
+        assert!(jobs.len() == 1 && jobs[0].who == 1 && jobs[0].about == "Tidy up" && !jobs[0].prompt.contains("agent of a swarm"));
+        s.ended(1, said(State::Done, "All tidy."), &ways());
+        assert!(s.due(8, &ways()).is_empty() && s.phase == Phase::Done && s.summary() == "All tidy.");
+        // One that fails with both models is the end of it.
+        (s.phase, s.agents[0].state, s.agents[0].spare) = (Phase::Working, State::Running, true);
+        s.ended(1, said(State::Failed, ""), &ways());
+        assert!(s.due(8, &ways()).is_empty() && s.phase == Phase::Failed);
+    }
+
+    #[test]
+    fn what_waits_in_a_copy_is_kept_until_somebody_decides() {
+        let mut s = Squad { project: "p".into(), phase: Phase::Done, apart: Some(crate::apart::Apart { place: "c".into(), ..Default::default() }), ..Default::default() };
+        // Before it is there, and once it is gone, the folder itself is meant.
+        assert!(s.place() == "p" && s.can_follow() && !s.kept_apart());
+        s.apart.as_mut().unwrap().state = crate::apart::State::There;
+        assert!(s.place() == "c" && !s.can_follow() && s.kept_apart());
+        let back: Squad = serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
+        assert!(back.place() == "c" && back.kept_apart());
+        s.blank = true;
+        assert!(s.place() == "c" && s.can_follow() && !s.kept_apart());
+        (s.blank, s.apart.as_mut().unwrap().state) = (false, crate::apart::State::Over);
+        assert!(s.place() == "p" && s.can_follow());
     }
 
     #[test]
@@ -1696,6 +1761,28 @@ mod tests {
         s.ended(3, said(State::Done, "fine"), &ways());
         assert!(s.due_in(&room(&["l"]), &ways()).is_empty() && s.active() && s.lead.state == State::Waiting);
         assert_eq!(who(&s.due_in(&room(&["c"]), &ways())), [0]);
+    }
+
+    #[test]
+    fn what_was_used_up_before_it_began_is_not_tried_first() {
+        let gone = |model: &str| Out { model: model.into(), until: Some(9_000) };
+        let new = || {
+            let mut s = Squad { goal: "a tool".into(), size: 4, ..Default::default() };
+            (s.lead.route, s.lead.model) = ("coding".into(), "a/one".into());
+            s
+        };
+        let mut s = new();
+        s.knows_spent(&[gone("a/one")], &ways());
+        assert_eq!((s.due(8, &ways()).len(), s.lead.model.as_str(), s.lead.spare), (1, "b/two", true));
+        // Its agents neither, and one whose route has nobody else tries its own.
+        s.ended(0, said(State::Done, PLAN), &ways());
+        s.due(8, &ways());
+        assert!(s.agents[..2].iter().all(|a| a.model == "b/two"));
+        for gone in [vec![gone("a/one"), gone("b/two")], vec![gone("b/two")]] {
+            let mut s = new();
+            s.knows_spent(&gone, &ways());
+            assert_eq!((s.due(8, &ways()).len(), s.lead.model.as_str(), s.out.len()), (1, "a/one", 0));
+        }
     }
 
     #[test]

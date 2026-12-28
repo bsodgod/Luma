@@ -68,7 +68,7 @@ impl Luma {
             let most = (room / long.len().max(1)).max(1);
             lines.extend(long.into_iter().map(|c| self.command_lines(c, most, team.kills, cx)));
         }
-        lines.extend(self.parts.helpers.left.iter().filter(|u| u.folder == chat.known.project).map(|u| {
+        lines.extend(self.parts.helpers.left.iter().filter(|u| u.folder == chat.known.place()).map(|u| {
             let (what, words) = (What::Unit(u.clone(), true, String::new()), format!("Still running: {}", u.name()));
             self.works_line(format!("unit-{}", u.id), words.clone(), what, terminal(), vec![text(words).into_any_element()], u.took(), true, cx)
         }));

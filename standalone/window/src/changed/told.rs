@@ -54,6 +54,8 @@ pub struct Note {
     pub later: BTreeSet<String>,
     /// When that was, in milliseconds.
     pub seen: u64,
+    /// What was in its separate copy was thrown away, or the rest of it.
+    pub thrown: bool,
     /// A round of work is under way. What it changed is not known yet.
     pub open: bool,
 }
@@ -129,6 +131,16 @@ pub fn inside(folder: &str, path: &str) -> Option<String> {
 }
 
 impl Note {
+    /// Something was written that is not among the changes, so it would be lost with a copy.
+    pub fn more(&self) -> bool {
+        !(self.large.is_empty() && self.uncopied.is_empty() && self.apart.is_empty() && self.not.is_empty()) || self.part || self.missed
+    }
+
+    /// From now on it is about the folder itself, and no longer about a copy of it.
+    pub fn settle(&mut self, folder: String) {
+        *self = Self { folder, thrown: self.thrown, seen: self.seen, by: std::mem::take(&mut self.by), ran: std::mem::take(&mut self.ran), elsewhere: std::mem::take(&mut self.elsewhere), ..Default::default() };
+    }
+
     /// Notes what somebody did, one of the members or else another chat. `real` is the folder's own name, which may be
     /// another than the one it was opened by. What OMP writes for itself lies in `own`, Luma's folder.
     pub fn add(&mut self, who: Option<usize>, did: &Did, real: Option<&str>, own: &str) {
@@ -175,7 +187,8 @@ impl Note {
     }
 
     /// What the list of changed files does not have, in sentences. A phone gets no names of folders of this PC.
-    pub fn gaps(&self, away: bool) -> Vec<String> {
+    /// `copy` says that it is about a separate copy, whose files are nowhere else.
+    pub fn gaps(&self, away: bool, copy: bool) -> Vec<String> {
         let one = |n: usize, one: &'static str, more: &'static str| if n == 1 { one } else { more };
         let (large, elsewhere, uncopied) = (self.large.len(), self.elsewhere.len(), self.uncopied.len());
         let place = |path: &String| if away { path.rsplit(['/', '\\']).next().unwrap_or_default().to_string() } else { path.clone() };
@@ -184,11 +197,14 @@ impl Note {
             (self.missed && self.not.is_empty()).then(|| "There was no copy for a part of the work, so what changed then is not listed and cannot be undone.".into()),
             self.late.then(|| "The copy was not ready when the first agent began, so its first changes may be missing.".into()),
             self.part.then(|| "The folder became too big for whole copies, so files that are new in it are not listed.".into()),
-            (large > 0).then(|| format!("Too large for a copy, so {} not listed: {}.", one(large, "it is", "they are"), names(self.large.iter()))),
+            (copy && large > 0).then(|| format!("Too large to be applied from here, so {} only in the copy: {}.", one(large, "it is", "they are"), names(self.large.iter()))),
+            (copy && uncopied > 0).then(|| format!("Git ignores {}, so {} not applied and only in the copy: {}.", one(uncopied, "this file", "these files"), one(uncopied, "it is", "they are"), names(self.uncopied.iter()))),
+            (copy && !self.apart.is_empty()).then(|| format!("Folders with their own Git are not applied and only in the copy: {}.", names(self.apart.iter()))),
+            (!copy && large > 0).then(|| format!("Too large for a copy, so {} not listed: {}.", one(large, "it is", "they are"), names(self.large.iter()))),
             (elsewhere > 0).then(|| format!("{} outside this folder {} written too and cannot be undone: {}.", files(elsewhere), one(elsewhere, "was", "were"), names(places.iter()))),
-            (uncopied > 0).then(|| format!("{uncopied} more {} written that Luma does not copy, so {} cannot be undone: {}.", one(uncopied, "file was", "files were"), one(uncopied, "it", "they"), names(self.uncopied.iter()))),
+            (!copy && uncopied > 0).then(|| format!("{uncopied} more {} written that Luma does not copy, so {} cannot be undone: {}.", one(uncopied, "file was", "files were"), one(uncopied, "it", "they"), names(self.uncopied.iter()))),
             // Nobody can say whether a command changed something there.
-            (!self.apart.is_empty() && !self.ran.is_empty()).then(|| format!("Folders with their own Git are not copied, so changes in them are not listed: {}.", names(self.apart.iter()))),
+            (!copy && !self.apart.is_empty() && !self.ran.is_empty()).then(|| format!("Folders with their own Git are not copied, so changes in them are not listed: {}.", names(self.apart.iter()))),
             Some(self.not.clone()).filter(|not| !not.is_empty()),
         ]
         .into_iter()
@@ -302,19 +318,19 @@ mod tests {
 
     #[test]
     fn what_is_missing_is_said() {
-        assert!(Note::default().gaps(false).is_empty());
+        assert!(Note::default().gaps(false, false).is_empty());
         let mut note = Note { late: true, large: ["big.bin".into()].into(), not: "The disk is full.".into(), ..Default::default() };
-        let gaps = note.gaps(false);
+        let gaps = note.gaps(false, false);
         assert!(gaps.len() == 3 && gaps[0].contains("may be missing") && gaps[1].contains("big.bin") && gaps[2] == "The disk is full.");
         // The next round had its copy, but the list still lacks the first one's.
         note = Note { missed: true, uncopied: [".env".into(), "lib/x.rs".into()].into(), apart: ["lib".into()].into(), ..Default::default() };
-        assert!(note.gaps(false).len() == 2 && note.gaps(false)[0].contains("for a part of the work"));
-        assert_eq!(note.gaps(false)[1], "2 more files were written that Luma does not copy, so they cannot be undone: .env, lib/x.rs.");
+        assert!(note.gaps(false, false).len() == 2 && note.gaps(false, false)[0].contains("for a part of the work"));
+        assert_eq!(note.gaps(false, false)[1], "2 more files were written that Luma does not copy, so they cannot be undone: .env, lib/x.rs.");
         note.ran.insert(1);
-        assert!(note.gaps(false)[2].ends_with("not listed: lib."));
+        assert!(note.gaps(false, false)[2].ends_with("not listed: lib."));
         // A phone does not learn where the person's folders are.
         note = Note { elsewhere: [r"D:\private\a.txt".into()].into(), ..Default::default() };
-        assert!(note.gaps(false)[0].contains("private") && note.gaps(true)[0].ends_with(": a.txt."));
+        assert!(note.gaps(false, false)[0].contains("private") && note.gaps(true, false)[0].ends_with(": a.txt."));
     }
 
     #[test]

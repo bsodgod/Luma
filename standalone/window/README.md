@@ -669,7 +669,7 @@ leads the swarm. In a narrow window the chat takes the whole page.
 ## Memory
 
 A new chat starts with what Luma knows: the project's Vault (current state, overview, last session,
-and a list of the other notes) and which agent does which kind of task. It counts as part of your
+and a list of up to 80 other notes with their titles) and which agent does which kind of task. It counts as part of your
 first message, so it uses some tokens. A chat you open again gets it again only if it changed.
 
 What fits a message from earlier ones of the same folder goes along with it, and the model can
@@ -707,11 +707,18 @@ Chats see known forms of keys and passwords there as `[secret removed]`. They ca
 take none out, and they cannot delete a document that holds one. You do that on the page Vault. A
 password in the middle of a sentence is not recognized.
 
+Several chats can write there at once. Each waits for the other, and one that wants to replace a
+whole document is told to read it again if somebody changed it meanwhile. A model that writes a
+document without any link hears which others may be about the same.
+
 The page **Vault** has three tabs:
 
 - **Documents:** "+ New doc" asks for a folder and a template. What you type in the field above the
   list filters the names, and Enter searches the texts. Deleting a document is for good.
-- **Link Graph:** which documents name each other.
+- **Link Graph:** which documents name each other: as `[[name]]`, as `[text](name.md)`, or by the
+  file's name in the text. If you rename or move a document, all three follow.
+- **Other programs:** you can edit the same files in Obsidian or Notepad. If one saves a document while
+  a model changes it, the model's change is made again on what was saved, so neither gets lost.
 - **Messages:** the history, which is every message you sent in this folder, with its answer. In a
   Git repository, all its folders share one. If a folder above becomes a repository later, a folder
   that has a history keeps its own. How to delete a message stands under "Where your data is".
@@ -1045,7 +1052,9 @@ Press "+ New swarm" on the Swarm page and say what you want.
 2. The agents work at the same time in the one folder, each on the model its
    route names. An agent that needs another's result waits for it.
 3. If an agent's model fails or has reached its limit, the route's fallback
-   takes over once. An agent that needed a failed one is skipped.
+   takes over once. An agent that needed a failed one is skipped. Luma remembers which model is
+   used up and until when, for swarms, "+ Run agent" and the helpers of chats: the next ones start
+   with the fallback right away, and the page says so. "Try again" on a card tries the model all the same.
 4. When all have stopped, the lead checks that the parts fit, fixes what does
    not, and tells you what you have and what was not checked.
 
@@ -1173,6 +1182,39 @@ if Git is not installed or the disk is too full. Luma says so before you start a
 If Luma cannot look at the folder when a swarm stops, it says so and tries again every minute.
 
 On the phone: open the swarm, then Changed files. Undo all asks once more before it does anything.
+
+### Work in a copy
+
+With "Work in a copy" on, a swarm or an agent of "+ Run agent" works in a separate copy of your
+folder. Yours stays as it is until you decide. The switch is on the form for a new swarm, also on
+the phone, and in "Run agent". An agent that only reads needs none.
+
+When it is done or stopped, its page lists the changed files. Click one to see its lines.
+
+- **Apply** shows what would happen to each file, and you pick which ones go into your folder. If
+  you changed the same file meanwhile, both go together where they can. Where they cannot, your
+  file stays unless you tick it. Either all you picked are applied or none, and you can undo it.
+  What you leave out waits in the copy.
+- **Discard** deletes the copy with all that is left in it. That cannot be undone.
+- **Show in Explorer** opens the copy, to try things there first.
+
+The copy has the files as they are when the work begins, also those you did not commit. It does not
+have what Git ignores, such as installed packages, build output and `.env`, nor folders with their
+own Git, links, and files over 20 MB. The agents are told what is missing. What they make of that
+kind is not applied; the page names such files. The copy has no Git of its own, so agents make no
+commits there.
+
+It is a copy and not a wall: with "Full access" an agent could still write elsewhere if it does not
+do as it is told. In "Ask" you see each command first.
+
+A waiting copy stays until you apply or discard it, also when you press "Clear history". If nothing
+was changed, it goes an hour after the swarm ended. When the copy is gone and you give that swarm
+more to do, it works in your folder itself, and the page says so. Luma needs Git for this, and the
+folder may have at most 20,000 files and 300 MB. The copies are in `.luma-copies` in your user
+folder.
+
+An agent of "Run agent" that works in a copy is listed under Swarms. "auto" takes the coding route
+there.
 
 ## A swarm in hand
 
@@ -1937,6 +1979,7 @@ you.
 | `.luma\config.before-reset.json` | The settings of before, if most of your notes, folders and MCP servers were suddenly gone at a start. Luma then tells you how to get them back |
 | `.luma\config.before-0.2.1.json` | The same from before Luma cleared old short model names, if there were any |
 | `.luma\undo` | Copies of your folders' files from before and after answers, **not encrypted**, for 14 days. See "What an answer changed" |
+| `.luma-copies` | The copies of folders that agents work in, **not encrypted**, until you apply or discard the changes. See "Work in a copy" |
 | `.luma\swarms` | The swarms: goals, tasks and answers, as plain text |
 | `.luma\push.json` | The key this PC signs its notices for phones with. Without it, phones ask for notices again by themselves the next time Luma is opened on them |
 | `.luma\permits.json` | What you approved for good, and which tools of MCP servers only look |
@@ -1969,7 +2012,7 @@ you.
 | `.luma\*.broken.json` | A file that was damaged, set aside as it was |
 | `.luma\core`, `.luma\omp` | The window's copy of Luma's core, and what it gives each chat |
 | `.luma\voice`, `voice.yml` | Working files of the OMP that listens. Recordings are not kept there by Luma |
-| `.ai-orchestrator` | Luma's own data: the settings (`config.json`), routes, notes, Vaults, MCP servers and their secrets, and usage. In `runs` lies each run of "+ Run agent" with its prompt and answer, as plain text without known forms of keys and passwords: the last 80 of each folder, 400 in all. "Clear history" on the Swarm page deletes those of the open folder |
+| `.ai-orchestrator` | Luma's own data: the settings (`config.json`), routes, notes, Vaults, MCP servers and their secrets, usage, and which models are used up (`spent.json`). In `runs` lies each run of "+ Run agent" with its prompt and answer, as plain text without known forms of keys and passwords: the last 80 of each folder, 400 in all. "Clear history" on the Swarm page deletes those of the open folder |
 | `.omp` | OMP's: sign-ins, settings, your skills, and the conversations of chats, agents and jobs. In `agent\idbs`, `agent\ghidra-projects` and `agent\bndbs` lie a copy and a database of each program that was taken apart |
 
 All of these are in `%USERPROFILE%`.
@@ -2008,7 +2051,8 @@ and the programs that were taken apart take.
   check, a job, a list or an answer side by side still leads to them. What they used still counts in
   Usage.
 - **Programs that were taken apart** stay until you delete their folders. Copies for Undo go by
-  themselves, see "What an answer changed".
+  themselves, see "What an answer changed". A copy that agents worked in goes when you apply or
+  discard its changes.
 
 ## Update
 
@@ -2038,6 +2082,7 @@ If Luma starts with Windows, switch that off on the Settings page first, under "
 
 - the Luma folder
 - `%USERPROFILE%\.luma`, with your history in it
+- `%USERPROFILE%\.luma-copies`, with changes that you did not apply yet
 - the Start menu entry, if you made one with `shortcut.ps1`:
   `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Luma.lnk`
 - `HKEY_CURRENT_USER\Software\Classes\AppUserModelId\Luma.Standalone` in the registry, which gives
@@ -2142,6 +2187,8 @@ The files in `src/`:
 | `mend.mjs` | Mends a damaged history, and takes what was deleted out of the file. Test it with `node --test src/mend.test.mjs` |
 | `folders.mjs`, `move.mjs` | Which project a folder belongs to, and its history under the folder's new place |
 | `secrets.mjs` | The forms of keys that are taken out |
+| `spent.rs`, `spent.mjs` | Which models are used up and until when, so that nobody runs into the same limit again |
+| `vaultkit.mjs` | For the Vault's tools: one writer at a time, links by a file's name, and hints for related documents |
 | `refusals.rs`, `refusals.mjs` | The Refusals page: finds what models turned down, counts it, writes the data set. Test it with `node --test src/refusals.test.mjs` |
 | `beside.rs` | The chat next to a page |
 | `chat/agent.rs` | The chat of an agent that a chat or a route started |
@@ -2157,6 +2204,7 @@ The files in `src/`:
 | `shelf/` | Shelf: what answers made, how charts are drawn, and which files a click may open |
 | `many/` | Long lists: one job for many items, the table and its agents |
 | `changed/` | What a swarm changed in its folder, by whom, and the way back |
+| `apart.rs`, `chat/changes/bring.rs` | The separate copy a swarm works in, and what of it goes into the folder |
 | `vault.rs`, `graph.rs` | The Vault page, and its link graph |
 | `providers.rs` | Accounts, sign-in and models |
 | `routing.rs` | Which model each kind of task goes to |

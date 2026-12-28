@@ -353,12 +353,12 @@ impl Luma {
             };
             // The lead's own steps come last, for it joins and repairs what the others did.
             let steps = s.agents.iter().chain([&s.lead]).filter_map(member).collect::<Vec<_>>().join("\n\n");
-            return Some(Given { folder: s.project.clone(), made: s.lead.model.clone(), goal: s.goal.clone(), steps });
+            return Some(Given { folder: s.place().into(), made: s.lead.model.clone(), goal: s.goal.clone(), steps });
         }
         let chat = self.chats.iter().find(|c| c.known.id == w.id)?;
         let part = &chat.messages[w.from(chat.messages.iter().map(|m| m.prompt.as_ref()))..];
         let made = by(chat, part.last()?);
-        Some(Given { folder: chat.known.project.clone(), made, goal: told::goal(part.iter().map(|m| m.prompt.as_ref())), steps: steps_of(part) })
+        Some(Given { folder: chat.known.place().into(), made, goal: told::goal(part.iter().map(|m| m.prompt.as_ref())), steps: steps_of(part) })
     }
 
     /// Has the work checked. If the person did not click for it, only within what they allowed.
@@ -499,7 +499,7 @@ impl Luma {
     fn done_repair(&mut self, id: &str, clicked: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some((chat, w)) = self.done_worker(id).zip(self.parts.done.work(id).cloned()) else { return };
         if let Some(s) = self.board.find(id) {
-            let known = Known { id: chat.clone(), title: "Lead".into(), project: s.project.clone(), model: s.lead.model.clone(), mode: s.lead.mode.unwrap_or(s.mode), swarm: format!("{id}/0"), ..Default::default() };
+            let known = Known { id: chat.clone(), title: "Lead".into(), project: s.project.clone(), model: s.lead.model.clone(), mode: s.lead.mode.unwrap_or(s.mode), swarm: format!("{id}/0"), apart: s.apart.clone(), ..Default::default() };
             self.keep_member(known, true);
         }
         let there = self.chats.iter().find(|c| c.known.id == chat);

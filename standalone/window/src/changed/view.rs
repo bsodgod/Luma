@@ -51,6 +51,9 @@ fn until(work: &Work, now: u64) -> String {
 
 /// Why there is nothing to list, if nothing went wrong.
 fn nothing(note: &Note, now: u64) -> String {
+    if note.thrown {
+        return "Its changes were discarded.".into();
+    }
     if now.saturating_sub(note.seen) < undo::DAYS * 86_400_000 {
         return "No files were changed.".into();
     }
@@ -58,13 +61,13 @@ fn nothing(note: &Note, now: u64) -> String {
 }
 
 /// What is not in the list, and why there may be none now.
-fn gaps(work: &Work, note: &Note, away: bool) -> Vec<String> {
+fn gaps(work: &Work, note: &Note, away: bool, copy: bool) -> Vec<String> {
     let stuck = work.stuck.iter().filter(|(why, _)| *why != note.not).map(|(why, _)| {
         // Git's own words may name a folder of this PC.
         let why = if away { String::new() } else { format!(" {}.", why.trim_end_matches('.')) };
         format!("What changed is not known yet.{why} Luma tries again every minute.")
     });
-    note.gaps(away).into_iter().chain(stuck).collect()
+    note.gaps(away, copy).into_iter().chain(stuck).collect()
 }
 
 /// Nothing is left of what it changed, and nothing was put back.
@@ -79,20 +82,41 @@ fn key(work: &Work) -> String {
 }
 
 impl Luma {
+    /// Has the person pick what goes from the copy into the folder. There is none while the page still looks at what
+    /// changed, or if nothing did.
+    pub fn apply_button(&self, s: &Squad, name: &'static str, cx: &mut Context<Self>) -> Option<AnyElement> {
+        self.parts.changed.works.get(&s.id).filter(|w| matches!(w.round, Round::Rest) && !w.files.is_empty())?;
+        let (id, off) = (s.id.clone(), !s.over() || self.bring_waits(s.place(), &s.project).is_some());
+        let press = cx.listener(move |this, _, window, cx| {
+            if let Some(open) = this.open_changed(&id) {
+                this.pick_bring(open, window, cx);
+            }
+        });
+        Some(button(name, "Apply").primary().disabled(off).tooltip("Pick what goes into your folder").on_click(press).into_any_element())
+    }
+
     /// Under the summary on a swarm's page.
     pub(super) fn changed_panel(&self, s: &Squad, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let gone = s.apart.as_ref().filter(|a| a.state == crate::apart::State::Over);
+        let gone = gone.map(|_| small().max_w(px(780.)).text_size(px(12.)).child(format!("Its copy of the folder is gone. If you give this {} more to do, it works in your folder itself.", if s.alone.is_some() { "agent" } else { "swarm" })));
+        let panel = self.changed_files(s, cx);
+        (panel.is_some() || gone.is_some()).then(|| col().gap_1().children(panel).children(gone).into_any_element())
+    }
+
+    fn changed_files(&self, s: &Squad, cx: &mut Context<Self>) -> Option<AnyElement> {
         let c = &self.parts.changed;
         let (work, note) = (c.works.get(&s.id)?, c.notes.now.get(&s.id)?);
         match work.round {
             Round::Rest => {}
             Round::Closing => return Some(row().child(wait("Looking at what changed").py_0()).into_any_element()),
-            Round::Without if !note.not.is_empty() => return Some(small().max_w(px(780.)).child(note.not.clone()).into_any_element()),
+            Round::Without if !s.in_copy() && !note.not.is_empty() => return Some(small().max_w(px(780.)).child(note.not.clone()).into_any_element()),
             // The person talks on with an agent of a swarm that is over.
             Round::Copying | Round::Open(_) if !s.active() => return Some(small().child("An agent of this swarm is at work. What the swarm changed is listed here when that ends.").into_any_element()),
             _ => return None,
         }
-        let gaps: Vec<_> = gaps(work, note, false).into_iter().map(|gap| small().text_size(px(12.)).child(omp::plain(&gap))).collect();
-        if empty(work) {
+        let gaps: Vec<_> = gaps(work, note, false, s.in_copy()).into_iter().map(|gap| small().text_size(px(12.)).child(omp::plain(&gap))).collect();
+        let copy = s.in_copy();
+        if empty(work) && !(copy && (note.more() || work.stuck.is_some())) {
             // With a plan that waits, no agent did anything yet.
             if s.shows_plan() && gaps.is_empty() {
                 return None;
@@ -100,7 +124,11 @@ impl Luma {
             let none = gaps.is_empty().then(|| small().child(nothing(note, super::now())));
             return Some(col().max_w(px(780.)).gap_1().children(none).children(gaps).into_any_element());
         }
-        let off = self.at_work(&note.folder);
+        let off = match copy {
+            true if !s.over() => Some("The changes are in a copy of the folder. You can apply them once the swarm is done or stopped."),
+            true => self.bring_waits(&note.folder, &s.project),
+            false => self.at_work(&note.folder),
+        };
         let undo = |again: bool, label: &'static str, cx: &mut Context<Self>| {
             let id = s.id.clone();
             let act = cx.listener(move |this, _, window, cx| if let Some(open) = this.open_changed(&id) { this.pick_undo(open, again, window, cx) });
@@ -111,7 +139,7 @@ impl Luma {
             let id = s.id.clone();
             let explain = button("swarm-explain", "Explain").ghost().disabled(work.asking).tooltip("A new chat reads the changes and tells you in plain words").on_click(cx.listener(move |this, _, window, cx| this.explain_swarm(&id, window, cx)));
             let words = row().flex_1().min_w(px(180.)).gap_2().child(Icon::empty().path("icons/file-diff.svg").size(px(15.)).flex_none().text_color(rgb(DIM))).child(div().min_w_0().truncate().font_weight(FontWeight::MEDIUM).child(summary(all))).child(lines(sum(all, |l| l.0), sum(all, |l| l.1)));
-            row().flex_wrap().gap_x_2().gap_y_1().child(words).child(row().flex_none().mr(px(-9.)).child(undo(false, "Undo", cx)).child(explain))
+            row().flex_wrap().gap_x_2().gap_y_1().child(words).child(row().flex_none().mr(px(-9.)).when(copy, |d| d.gap_1().children(self.apply_button(s, "swarm-bring", cx))).when(!copy, |d| d.child(undo(false, "Undo", cx))).child(explain))
         });
         let first = &all[..all.len().min(FIRST)];
         let by = note.whose(s, first);
@@ -125,8 +153,16 @@ impl Luma {
             row().ml(px(-2.)).child(button("swarm-files", format!("Show all {}", all.len())).ghost().on_click(cx.listener(move |this, _, _, cx| this.show_changed(&id, None, cx))))
         });
         let list = (!all.is_empty()).then(|| col().mx(px(-6.)).children(rows).children(more));
-        let back = (work.back > 0).then(|| row().flex_wrap().gap_x_2().child(small().child(format!("{} put back", files(work.back)))).child(undo(true, "Undo that", cx)));
-        let foot = small().text_size(px(12.)).text_color(rgb(DIM)).child(until(work, super::now() / 1000));
+        let back = (!copy && work.back > 0).then(|| row().flex_wrap().gap_x_2().child(small().child(format!("{} put back", files(work.back)))).child(undo(true, "Undo that", cx)));
+        let foot = if copy {
+            let (id, place) = (s.id.clone(), note.folder.clone());
+            let show = button("show-copy", "Show in Explorer").ghost().on_click(move |_, _, cx| cx.open_with_system(std::path::Path::new(&place)));
+            let discard = button("swarm-discard", if all.is_empty() { "Delete the copy" } else { "Discard" }).ghost().disabled(off.is_some()).on_click(cx.listener(move |this, _, _, cx| this.ask_discard(&id, cx)));
+            let words = if all.is_empty() { "The copy of your folder is still there." } else { "These changes are in a copy. Your folder does not have them yet." };
+            row().flex_wrap().gap_x_2().child(small().flex_1().min_w(px(180.)).child(words)).child(row().flex_none().mr(px(-9.)).child(discard).child(show)).into_any_element()
+        } else {
+            small().text_size(px(12.)).text_color(rgb(DIM)).child(until(work, super::now() / 1000)).into_any_element()
+        };
         Some(panel().max_w(px(780.)).p(px(14.)).gap_2().children(head).children(list).children(back).children(off.map(|why| small().child(why))).children(gaps).child(foot).into_any_element())
     }
 
@@ -176,17 +212,18 @@ impl Luma {
         let (Some(work), Some(note)) = (c.works.get(id), c.notes.now.get(id)) else {
             return json!({ "id": id, "none": "Luma has no copies from before this swarm, so it cannot tell what changed." });
         };
+        let copy = s.in_copy();
         let wait = match work.round {
             Round::Rest => None,
             Round::Closing | Round::Reading => Some("Looking at what changed…"),
             Round::Without => Some("The swarm is still at work."),
             Round::Copying | Round::Open(_) => Some("The swarm is still at work. What it changed is listed when it ends."),
         };
-        let gaps: Vec<String> = gaps(work, note, true).iter().map(|gap| mild(&omp::plain(gap))).collect();
+        let gaps: Vec<String> = gaps(work, note, true, s.in_copy()).iter().map(|gap| mild(&omp::plain(gap))).collect();
         if let Some(wait) = wait {
             return json!({ "id": id, "none": wait, "gaps": gaps });
         }
-        if empty(work) {
+        if empty(work) && !(copy && (note.more() || work.stuck.is_some())) {
             let none = if gaps.is_empty() { nothing(note, super::now()) } else { String::new() };
             return json!({ "id": id, "none": none, "gaps": gaps });
         }
@@ -199,11 +236,16 @@ impl Luma {
         };
         json!({
             "id": id, "key": key(work), "sum": summary(all), "n": all.len(), "files": all.iter().take(AWAY).map(told).collect::<Vec<_>>(),
-            "back": work.back, "unclear": unclear(&by), "off": self.at_work(&note.folder), "gaps": gaps, "until": until(work, super::now() / 1000),
+            "copy": copy, "back": if copy { 0 } else { work.back }, "unclear": unclear(&by), "off": match copy {
+                true if !s.over() => Some("The changes are in a copy of the folder. You can apply them once the swarm is done or stopped."),
+                true => self.bring_waits(&note.folder, &s.project),
+                false => self.at_work(&note.folder),
+            },
+            "gaps": gaps, "until": if copy { "These changes are in a copy. The folder does not have them yet.".into() } else { until(work, super::now() / 1000) },
         })
     }
 
-    pub(super) fn changed_from_phone(&mut self, what: &str, with: &Value, back: Back, _: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn changed_from_phone(&mut self, what: &str, with: &Value, back: Back, window: &mut Window, cx: &mut Context<Self>) {
         let word = |key: &str| with[key].as_str().unwrap_or_default().to_string();
         let id = word("id");
         let c = &self.parts.changed;
@@ -219,7 +261,12 @@ impl Luma {
                 let Some(change) = work.files.iter().find(|c| omp::plain(&c.path) == path).cloned() else { return back.no("This file is not in the list.") };
                 cx.background_spawn(async move { back.give(Ok(told_lines(&folder, &change))) }).detach();
             }
-            "undo" => {
+            "bring" if s.in_copy() && s.over() => {
+                let (into, changes) = (s.project.clone(), work.files.clone());
+                self.bring_away(id, folder, into, changes, back, window, cx);
+            }
+            "discard" => back.done(self.discard(&id, window, cx)),
+            "undo" if !s.in_copy() => {
                 let again = with["again"] == true;
                 let answers = work.answers();
                 let (changes, by) = if again { (undo::put_back(&answers.iter().collect::<Vec<_>>()), Default::default()) } else { (work.files.clone(), note.whose(s, &work.files)) };
@@ -258,10 +305,10 @@ mod tests {
     fn a_comparison_that_failed_is_told_and_only_once() {
         let mut note = Note::default();
         let work = Work { stuck: Some(("The folder is away".into(), Instant::now())), ..Default::default() };
-        assert_eq!(gaps(&work, &note, false), ["What changed is not known yet. The folder is away. Luma tries again every minute."]);
-        assert_eq!(gaps(&work, &note, true), ["What changed is not known yet. Luma tries again every minute."]);
+        assert_eq!(gaps(&work, &note, false, false), ["What changed is not known yet. The folder is away. Luma tries again every minute."]);
+        assert_eq!(gaps(&work, &note, true, false), ["What changed is not known yet. Luma tries again every minute."]);
         note.not = "The folder is away".into();
-        assert_eq!(gaps(&work, &note, false), ["The folder is away"]);
+        assert_eq!(gaps(&work, &note, false, false), ["The folder is away"]);
     }
 
     #[test]

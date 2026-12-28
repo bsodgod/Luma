@@ -1,18 +1,22 @@
 //! The agents at work and their swarms: cards, table, one agent close up, and starting one.
 
 use crate::Luma;
+use crate::board::{now, wait};
 use crate::chat::Chat;
 use crate::dialog::{body, drop_form, foot, put_back};
 use crate::hub::{self, HERE, Route, Snapshot};
 use crate::look::*;
 use crate::menu::{Aim, Rows, aimed};
 use crate::net::{Asked, Item, Kind, Net, Tone, short};
-use crate::omp::{With, follows, guard_run, takes_over};
+use crate::omp::{Mode, With, follows, guard_run, takes_over};
+use crate::spent::spent_of;
+use crate::squad::Out;
 use crate::{Page, squad};
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::component::switch::Switch;
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::Disableable as _;
+use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use serde::Deserialize;
@@ -262,6 +266,8 @@ struct Form {
     was: (String, String),
     cut: Option<usize>,
     opens: Option<String>,
+    /// It works in a separate copy of the folder.
+    apart: bool,
     sending: bool,
     _typing: Subscription,
 }
@@ -300,7 +306,7 @@ fn first_of<'a>(s: &Snapshot, route: &'a Route) -> Option<&'a hub::Step> {
 }
 
 /// What the form says about who runs an agent for this kind of task, and whether that is paid by use.
-fn who_runs(s: &Snapshot, category: &str) -> (String, bool) {
+fn who_runs(s: &Snapshot, category: &str, spent: &[Out]) -> (String, bool) {
     let Some(route) = s.categories.get(category) else {
         let by_key = |(id, r): (&String, &Route)| first_of(s, r).is_some_and(|f| f.ready && s.may_cost(&f.provider)).then(|| or(&r.label, id).to_string());
         let names: Vec<_> = s.categories.iter().filter_map(by_key).collect();
@@ -316,7 +322,12 @@ fn who_runs(s: &Snapshot, category: &str) -> (String, bool) {
         _ => format!("Runs on {}, in your plan.", first.model),
     };
     let alone = !s.settings.auto_fallback || crate::apikeys::instead(s, route).is_some();
-    let then = route.resolved.chain.get(1).filter(|next| !alone && !next.model.is_empty()).map(|next| match () {
+    let next = route.resolved.chain.get(1).filter(|next| !alone && !next.model.is_empty());
+    let gone = |step: &hub::Step| spent.iter().find(|o| o.model == format!("{}/{}", step.provider, step.model)).and_then(|o| o.until);
+    if let (Some(at), Some(next)) = (gone(first).filter(|_| first.ready), next.filter(|next| next.ready && gone(next).is_none() && follows(s, &first.provider, &next.provider))) {
+        return (format!("{} is used up until {}, so {} does it.", first.model, wait::clock(at, now()), next.model), s.may_cost(&next.provider));
+    }
+    let then = next.map(|next| match () {
         _ if follows(s, &first.provider, &next.provider) => format!("{} takes over.", next.model),
         _ if s.off(&next.provider) => format!("nothing takes over: the API key for {} is off.", next.model),
         _ if s.may_cost(&next.provider) => format!("nothing takes over: {} is paid by use.", next.model),
@@ -641,7 +652,7 @@ impl Luma {
         let prompt = cx.new(|cx| TextareaState::new(window, cx).placeholder("Describe what this agent should investigate or build…").auto_grow(6, 6).default_value(like.prompt));
         prompt.update(cx, |prompt, cx| prompt.focus(window, cx));
         let _typing = cx.subscribe_in(&prompt, window, |this, _, event: &InputEvent, window, cx| if matches!(event, InputEvent::PressEnter { secondary: true, .. }) { this.launch(window, cx) });
-        self.swarm.form = Some(Form { category, effort, picked, may: "", task, prompt, was, cut: like.cut, opens: like.opens, sending: false, _typing });
+        self.swarm.form = Some(Form { category, effort, picked, may: "", task, prompt, was, cut: like.cut, opens: like.opens, apart: self.board.plan.apart(), sending: false, _typing });
         cx.notify();
     }
 
@@ -668,6 +679,14 @@ impl Luma {
         let Some(folder) = folder else { return self.fail("Open a folder first. An agent works in one.".into(), window, cx) };
         if !crate::folders::there(&folder) {
             return self.fail(crate::folders::look(&folder).why(&folder.display().to_string()), window, cx);
+        }
+        if form.apart && form.opens.is_none() && may != "default" {
+            let mode = if may == "bypassPermissions" { Mode::Full } else { Mode::Ask };
+            let (route, effort, title) = (form.category.clone(), form.effort.clone(), form.task.read(cx).value().trim().to_string());
+            return match self.start_alone(folder.display().to_string(), &title, prompt, &route, effort, mode, window, cx) {
+                Ok(()) => self.swarm.form = None,
+                Err(why) => self.fail(why, window, cx),
+            };
         }
         form.sending = true;
         let place = folder.clone();
@@ -830,9 +849,15 @@ impl Luma {
         let clear = button("clear-runs", "Clear history").outline().on_click(cx.listener(|this, _, _, cx| {
             this.confirm("Clear finished runs?", "Removes completed and failed runs and swarms for this project. What these swarms changed in your files stays, but can no longer be undone. OMP keeps the agents' conversations. Active agents stay untouched, and so do the ones OMP keeps itself.", "Clear history", |this, window, cx| {
                 let swarms = this.forget_squads();
+                let waits = this.board.all.iter().filter(|s| s.over() && s.kept_apart() && Some(&s.project) == this.saved.project.as_ref()).count();
                 this.tool("ai_hub_clear_runs", json!({ "project": this.swarm.project }), window, cx, move |this, answer, window, cx| {
                     let more = |key: &str| answer.data["result"][key].as_u64().unwrap_or_default() as usize;
-                    this.say(cleared(swarms + more("removedSwarms"), more("removedRuns")), window, cx);
+                    let waits = match waits {
+                        0 => "",
+                        1 => " One swarm stays, because its changes wait in a copy.",
+                        _ => " Some swarms stay, because their changes wait in copies.",
+                    };
+                    this.say(cleared(swarms + more("removedSwarms"), more("removedRuns")) + waits, window, cx);
                     this.refresh(window, cx);
                 });
             }, cx);
@@ -1083,13 +1108,29 @@ impl Luma {
             }
             cx.notify();
         })));
+        // One that only reads needs no copy, and an IDA database would not be in it.
+        let can = form.opens.is_none() && now.0 != "default";
+        let apart = can.then(|| Switch::new("run-apart").small().label("Work in a copy").checked(form.apart).on_click(cx.listener(|this, on: &bool, _, cx| {
+            if let Some(form) = &mut this.swarm.form {
+                form.apart = *on;
+            }
+            cx.notify();
+        })));
+        let copy = can && form.apart;
+        let about = match copy {
+            true if now.0 == "bypassPermissions" => Mode::Full.about(),
+            true => Mode::Ask.about(),
+            false => now.2,
+        };
+        let auto = if copy && form.category == "auto" { " It takes the coding route." } else { "" };
+        let apart = apart.map(|switch| col().gap_1().child(switch).children(copy.then(|| small().child(format!("It changes a copy of this folder, without what Git ignores. You find it under Swarms, and apply or discard its changes there.{auto}")))));
         let cut = form.cut.map(|kept| small().text_color(rgb(WAIT)).child(format!("Only the first {kept} characters of this prompt were kept. Check its end before launching.")));
-        let (who, costs) = who_runs(&self.state.snapshot, &form.category);
+        let (who, costs) = who_runs(&self.state.snapshot, &form.category, &spent_of(self.route_steps(&form.category).iter().map(String::as_str)));
         let who = (!who.is_empty()).then(|| small().when(costs, |d| d.text_color(rgb(WAIT))).child(who));
         let body = body("run-form")
             .child(field("Category", chips().children(categories)).children(who))
             .child(field("Effort", chips().children(efforts)))
-            .child(field("What it may do", chips().children(may)).child(small().child(now.2)).children(form.opens.as_ref().map(|path| small().child(self.opens_with(path, now.0 == "default")))))
+            .child(field("What it may do", chips().children(may)).child(small().child(about)).children(apart).children(form.opens.as_ref().map(|path| small().child(self.opens_with(path, now.0 == "default")))))
             .child(field("Task label (optional)", Input::new(&form.task).bg(rgb(INSET))))
             .child(field("Prompt", Textarea::new(&form.prompt).bg(rgb(INSET))).children(cut));
         let go = button("launch", if form.sending { "Launching…" } else { "Launch agent" }).primary().disabled(form.sending).on_click(cx.listener(|this, _, window, cx| this.launch(window, cx)));
@@ -1219,7 +1260,9 @@ impl Luma {
 #[cfg(test)]
 mod tests {
     use super::{DRAWN, GONE, Run, cleared, cost, duration, end_of, moment, newest, parts, start_of, who_runs};
+    use crate::board::now;
     use crate::hub::Snapshot;
+    use crate::squad::Out;
     use serde_json::json;
 
     #[test]
@@ -1250,10 +1293,14 @@ mod tests {
                 "f": route("", step("ollama", "here"), step("ollama", "")),
             },
         })).unwrap();
-        let says = |s: &Snapshot, id: &str| who_runs(s, id);
+        let says = |s: &Snapshot, id: &str| who_runs(s, id, &[]);
         let plan = |text: &str| (text.to_string(), false);
         assert_eq!(says(&s, "a"), plan("Runs on gpt, in your plan. If that fails, claude takes over."));
         assert_eq!(says(&s, "b"), plan("Runs on gpt, in your plan. If that fails, nothing takes over: small is paid by use."));
+        // One that is used up is passed over, if another one may take over and is not used up too.
+        let gone = ["openai-codex/gpt", "anthropic/claude"].map(|model| Out { model: model.into(), until: Some(now()) });
+        assert!(who_runs(&s, "a", &gone[..1]).0.starts_with("gpt is used up until ") && who_runs(&s, "a", &gone[..1]).0.ends_with(", so claude does it."));
+        assert_eq!([who_runs(&s, "a", &gone), who_runs(&s, "b", &gone)], [says(&s, "a"), says(&s, "b")]);
         assert_eq!(says(&s, "c"), ("Runs on small. It is paid by use (API key). If that fails, claude takes over.".into(), true));
         assert_eq!(says(&s, "d"), plan("Runs on k3, in your plan. If that fails, nothing takes over: k3-world is in another plan of the same maker."));
         assert_eq!(says(&s, "e"), plan("No account for old is signed in. Then claude takes over."));

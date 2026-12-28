@@ -103,7 +103,7 @@ impl Luma {
         if said.is_none() && !tries {
             return None;
         }
-        let folder = chat.known.project.clone();
+        let folder = chat.known.place().to_string();
         let of = (chat.known.id.clone(), at);
         let messages = chat.answered(at)?;
         let (all, last) = (commands(messages), Self::ran_tally(messages, &folder).mark());
@@ -214,8 +214,8 @@ impl Luma {
     pub(super) fn ran_swarm(&self, s: &Squad, cx: &mut Context<Self>) -> Option<AnyElement> {
         let line = self.ran_swarm_line(s)?;
         let head = div().id("ran-swarm").test_support().aria_label(line.plain()).flex().items_start().gap_2().child(sign()).child(Words::from(&line).draw()).into_any_element();
-        let button = self.ran_button("try-it-swarm", &s.project, true, cx);
-        Some(Self::ran_frame(Some(head), button).max_w(px(780.)).children(self.ran_try(&s.project, false, None, cx)).into_any_element())
+        let button = self.ran_button("try-it-swarm", s.place(), true, cx);
+        Some(Self::ran_frame(Some(head), button).max_w(px(780.)).children(self.ran_try(s.place(), false, None, cx)).into_any_element())
     }
 
     /// Opens the dialog for the command of a folder.

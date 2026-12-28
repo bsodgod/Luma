@@ -1,8 +1,8 @@
 // Which project a folder belongs to: the history files everything by that. `history.mjs` loads it.
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { access } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join, parse, resolve } from "node:path";
+import { dirname, join, parse, relative, resolve } from "node:path";
 
 const answers = new Map();
 /** Whether a drive or a folder is there. The answer holds for half a minute, and nobody waits longer than 3 seconds for it. */
@@ -16,6 +16,15 @@ export function there(path) {
 
 const plain = path => resolve(path).toLowerCase();
 const rootOf = path => parse(plain(path)).root;
+/** The original of a folder that lies in a separate copy, or the folder itself; see `apart.rs`. */
+export function original(folder) {
+  const start = resolve(folder);
+  for (let at = start; at !== dirname(at); at = dirname(at)) {
+    const note = join(dirname(at), "luma-copy.txt");
+    if (existsSync(note)) return join(readFileSync(note, "utf8"), relative(at, start));
+  }
+  return start;
+}
 /** All that lies in a folder begins with this. */
 export const inside = folder => (folder.endsWith("\\") ? folder : `${folder}\\`);
 
@@ -33,7 +42,7 @@ export function folders({ known, all, has, keep, asks = there, home = homedir(),
    * not belong together, also if somebody made a repository of them. And what had a history of its own before a folder above
    * became a repository keeps that: one mistaken `git init` would mix what belongs to many, for good. */
   function look(folder) {
-    const full = real(folder).toLowerCase(), below = [];
+    const full = real(original(folder)).toLowerCase(), below = [];
     for (let at = full; at !== base && at !== dirname(at); at = dirname(at)) {
       if (existsSync(join(at, ".git"))) return below.find(has) ?? at;
       below.push(at);

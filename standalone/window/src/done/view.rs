@@ -282,7 +282,7 @@ impl Luma {
             return Some(panel().max_w(px(780.)).px_3().py_1().child(self.done_state(w, cx)).into_any_element());
         }
         let id = s.id.clone();
-        fits(s).then(|| row().child(button("done-when", "Done when…").outline().icon(Icon::empty().path(SIGN)).on_click(cx.listener(move |this, _, window, cx| this.done_ask(id.clone(), window, cx)))).into_any_element())
+        (fits(s) && s.alone.is_none()).then(|| row().child(button("done-when", "Done when…").outline().icon(Icon::empty().path(SIGN)).on_click(cx.listener(move |this, _, window, cx| this.done_ask(id.clone(), window, cx)))).into_any_element())
     }
 
     /// The model that gets the next message.

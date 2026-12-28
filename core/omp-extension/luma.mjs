@@ -5,6 +5,7 @@ import { agentNameForCategory, slugifyProject } from "../mcp-app/dist/omp-bridge
 
 const MEMORY_LIMIT = 24000;
 const NOTE_LIMIT = 8000;
+const LISTED = 80;
 const EDIT_TOOLS = new Set(["edit", "write", "ast_edit", "task"]);
 const VAULT_WRITE = /mcp__luma_vault_(write|patch|append)\b/;
 const VAULT_HELP = /mcp__luma_vault_\w+\s+--help/;
@@ -71,6 +72,40 @@ function listNotes(vaultDir, folder) {
         .sort((a, b) => b.updated - a.updated);
 }
 
+/** What a note is called, if that says more than the name of its file. */
+function noteTitle(file) {
+    const head = Buffer.alloc(2048);
+    let text = "";
+    try {
+        const open = fs.openSync(file, "r");
+        try {
+            text = head.toString("utf8", 0, fs.readSync(open, head, 0, head.length, 0)).replace(/^\uFEFF/, "");
+        } finally {
+            fs.closeSync(open);
+        }
+    } catch {
+        return "";
+    }
+
+    const top = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
+    const said = /^title:[ \t]*(.+)$/m.exec(top)?.[1] ?? /^#[ \t]+(.+)$/m.exec(text)?.[1] ?? "";
+    const title = said.trim().replace(/^(["'])(.*)\1$/, "$2").replace(/[\p{Cc}\s]+/gu, " ").trim();
+    const plain = (words) => words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+    // One that Luma saved by itself is called after its day.
+    if (!title || title.includes("\uFFFD") || /^Session summary \d/.test(title) || plain(title) === plain(path.basename(file, ".md")))
+        return "";
+
+    return title.length > 90 ? `${title.slice(0, 89)}\u2026` : title;
+}
+
+/** The newest notes, with room for each kind: decisions, then sessions, then the rest. */
+function newest(decisions, sessions, notes) {
+    const some = sessions.slice(0, 5);
+    const left = LISTED - some.length;
+    const kept = decisions.slice(0, Math.max(left - notes.length, Math.floor(left / 2)));
+    return [...kept, ...notes.slice(0, left - kept.length), ...some];
+}
+
 function clip(text, limit) {
     return text.length > limit ? `${text.slice(0, limit)}\n[truncated: read the note for the rest]` : text;
 }
@@ -89,9 +124,16 @@ export function buildMemory(cfg, cwd) {
     if (sessions.length)
         addNote(sessions[0].path, 5000);
 
-    const index = [...listNotes(vault.dir, "04-Decisions").slice(0, 20), ...listNotes(vault.dir, "02-Notes").slice(0, 20), ...sessions.slice(1, 6)];
+    const decisions = listNotes(vault.dir, "04-Decisions");
+    const notes = listNotes(vault.dir, "02-Notes");
+    const index = newest(decisions, sessions.slice(1), notes);
+    const more = decisions.length + notes.length + Math.max(sessions.length - 1, 0) - index.length;
+    const line = (note) => {
+        const title = noteTitle(path.join(vault.dir, note.path));
+        return title ? `- ${note.path}: ${title}` : `- ${note.path}`;
+    };
     if (index.length)
-        sections.push(`## Other notes, newest first per folder\n${index.map((note) => `- ${note.path}`).join("\n")}`);
+        sections.push(`## Other notes, newest first per folder\n${index.map(line).join("\n")}${more > 0 ? `\n${more} more: find them with vault_search.` : ""}`);
 
     if (!sections.length)
         sections.push("The project Vault is empty. Save the first real findings and decisions as you make them.");

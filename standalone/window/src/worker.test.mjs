@@ -22,7 +22,7 @@ before(() => {
   }
   writeFileSync(join(scripts, "run-worker.mjs"), text);
   copyFileSync(here("worker.mjs"), join(scripts, "worker.mjs"));
-  for (const name of ["refusals.mjs", "secrets.mjs"]) copyFileSync(here(name), join(home, name));
+  for (const name of ["refusals.mjs", "secrets.mjs", "spent.mjs"]) copyFileSync(here(name), join(home, name));
   // It notes how it was started, and answers as the model's name says.
   writeFileSync(join(home, "omp.mjs"), `import { appendFileSync, readFileSync } from "node:fs";
 const args = process.argv.slice(2), prompt = readFileSync(0, "utf8"), model = args[args.indexOf("--model") + 1], says = { no: ${JSON.stringify(REFUSED)}, full: ${JSON.stringify(LIMIT)} }[model.split("/")[1].replace(/late|long|key/, "")];
@@ -154,4 +154,57 @@ test("400 runs stay in all, whatever their folders are called", async () => {
   });
   tidy(dir);
   assert.deepEqual([0, 1, 2, 3, 4, 5].map(n => readdirSync(dir).filter(f => f.startsWith(`run-${n}-`)).length), [80, 80, 80, 80, 80, 0]);
+});
+
+test("a model that is used up is not tried again until it is back", { skip: process.platform !== "win32" }, () => {
+  give("acceptEdits", { plan: ["other"], other: ["plan"], key: ["key", "plan"] });
+  const hold = (models, more = {}) => runs => writeFileSync(join(runs, "../spent.json"), JSON.stringify(Object.fromEntries(models.map(m => [m, { until: Date.now() + 36e5, at: 0, ...more }]))));
+  const asked = (first, second, there) => { const { seen, record, runs } = run(first, second, "acceptEdits", there); return { seen: seen.map(s => s.model), record: record(), left: () => JSON.parse(readFileSync(join(runs, "../spent.json"), "utf8")) }; };
+  // It is learned from the failure, with the time that its service said.
+  const { until, at } = asked("plan/full", "other/yes").left()["plan/full"];
+  assert.equal(until - at, 72e5);
+  const straight = asked("plan/yes", "other/yes", hold(["plan/yes"]));
+  assert.deepEqual([straight.seen, straight.record.fallbackUsed, straight.record.model], [["other/yes"], true, "yes"]);
+  assert.ok(straight.record.steps.some(s => /^yes is used up until .*, so yes does it$/.test(s.summary)));
+  // If the other one fails, the first is still tried. One that answers is there again.
+  const back = asked("plan/yes", "other/full", hold(["plan/yes"]));
+  assert.deepEqual([back.seen, Object.keys(back.left()), back.record.status], [["other/full", "plan/yes"], ["other/full"], "ok"]);
+  // Not where all are used up, it is over, or nobody may take over.
+  assert.deepEqual(asked("plan/yes", "other/yes", hold(["plan/yes", "other/yes"])).seen, ["plan/yes"]);
+  assert.deepEqual(asked("plan/yes", "other/yes", hold(["plan/yes"], { until: 5 })).seen, ["plan/yes"]);
+  assert.deepEqual(asked("plan/yes", "key/yes", hold(["plan/yes"])).seen, ["plan/yes"]);
+  // What is paid by use does not follow the plan that stepped in for it.
+  assert.deepEqual(asked("key/yes", "plan/no", hold(["key/yes"])).seen, ["plan/no"]);
+  assert.deepEqual(asked("key/yes", "plan/full", hold(["key/yes"])).seen, ["plan/full"]);
+});
+
+test("the words of a limit say when it ends", async () => {
+  const { backIn } = await import(pathToFileURL(join(home, "spent.mjs")));
+  assert.deepEqual(["It will reset in 2h.", "Resets in 1 day, 2 hours and 5m", "Try again in ~158 min", "retry-after 5", "resets 3pm", "retry after 30s"].map(backIn), [7200, 93900, 9480, undefined, undefined, 30]);
+});
+
+test("a helper of a chat gets the next model", async () => {
+  const data = process.env.AI_ORCHESTRATOR_HOME = mkdtempSync(join(home, "data-"));
+  try {
+    const { default: addOn, learn, until } = await import(pathToFileURL(join(home, "spent.mjs"))), on = {};
+    addOn({ on: (name, run) => (on[name] = run) });
+    const spawn = (...patterns) => on.before_subagent_spawn({ patterns });
+    assert.equal(spawn("a/one:high", "b/two:low"), undefined);
+    on.retry_fallback_applied({ from: "a/one:high", to: "b/two:low", reason: "It will reset in 2h." });
+    const { model, note } = spawn("a/one:high", "b/two:low");
+    assert.deepEqual([model, /^one is used up until /.test(note), spawn("a/one:high"), spawn("b/two:low", "a/one:high"), spawn()], [["b/two:low"], true, undefined, undefined, undefined]);
+    learn("b/two", true);
+    assert.equal(spawn("a/one:high", "b/two:low"), undefined);
+    // The plan's own figures know it better than a guess, and an answer better than both.
+    const plan = Date.now() + 72e5;
+    writeFileSync(join(data, "spent.json"), JSON.stringify({ "a/one": { until: plan, at: 0, plan: true } }));
+    learn("a/one", true, "no time");
+    assert.equal(until("a/one"), plan);
+    learn("a/one", false);
+    assert.equal(until("a/one"), 0);
+    writeFileSync(join(data, "spent.json"), "{ broken");
+    assert.equal(until("a/one"), 0);
+  } finally {
+    delete process.env.AI_ORCHESTRATOR_HOME;
+  }
 });

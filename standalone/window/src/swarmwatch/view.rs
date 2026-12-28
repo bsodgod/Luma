@@ -223,6 +223,9 @@ impl Luma {
 
     /// The button beside "Open lead" for all that still hear something.
     pub fn watch_tell_all(&self, s: &Squad, cx: &mut Context<Self>) -> Option<Button> {
+        if s.alone.is_some() {
+            return None;
+        }
         let hears = |who: usize| matches!(s.hears(who), Hears::Soon | Hears::Later);
         let who = if (1..=s.agents.len()).any(hears) { None } else { Some(Some(0).filter(|_| hears(0))?) };
         let id = s.id.clone();

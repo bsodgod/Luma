@@ -4,8 +4,13 @@ import { readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from "
 import { join } from "node:path";
 import { judge } from "../../../../refusals.mjs";
 import { redact } from "../../../../secrets.mjs";
+import { clock, learn, until } from "../../../../spent.mjs";
 
 export { redact };
+
+const name = one => `${one.provider}/${one.model}`;
+/** Notes what became of a try. */
+export const heard = (one, limit, said) => learn(name(one), limit, said);
 
 /**
  * What OMP gets along for an agent that may do this, as in a chat. `omp.rs` writes it. Without it no agent may run. Of the
@@ -41,8 +46,16 @@ export function refusal(last) {
   return `A safety check of the model's maker stopped this. No other model is asked.\n\n${said}`.trim();
 }
 
-/** The models to try, in this order. `omp.rs` names for each provider those that may take over from it: what is paid by use never follows a plan. */
-export const chainOf = (models, may) => models.filter((m, i) => !i || may?.next?.[models[0].provider]?.includes(m.provider));
+/**
+ * The models to try, in this order. `omp.rs` names for each provider those that may take over from it: what is paid by use
+ * never follows a plan. One that is used up comes after the one that takes over, and `skipped` says so.
+ */
+export function chainOf(models, may, now = Date.now()) {
+  const allowed = list => list.filter((m, i) => !i || may?.next?.[list[0].provider]?.includes(m.provider));
+  const all = allowed(models), back = one => until(name(one), now);
+  if (all.length < 2 || !back(all[0]) || back(all[1])) return all;
+  return Object.assign(allowed([all[1], all[0]]), { skipped: { ...all[0], why: `${all[0].model} is used up until ${clock(back(all[0]))}, so ${all[1].model} does it` } });
+}
 
 /**
  * Keeps all that an agent said beside the run's record, which has only the end of its last message, because the window reads

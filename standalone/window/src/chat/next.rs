@@ -274,7 +274,7 @@ impl Luma {
         let Some(link) = &chat.link else { return };
         for words in std::mem::take(&mut chat.next.soon) {
             let theirs = if words.foreign { "" } else { &*words.text };
-            let words = Words { text: safe("", &words.text, "", theirs, Path::new(&chat.known.project)), ..words };
+            let words = Words { text: safe("", &words.text, "", theirs, Path::new(chat.known.place())), ..words };
             let (answer, text) = (link.call(json!({ "type": "steer", "message": words.text, "images": parts(&words.pictures) })).1, words.text.clone());
             chat.next.given.push(words);
             let id = id.to_string();
@@ -333,7 +333,7 @@ impl Luma {
     pub fn slip_in(&mut self, id: &str, text: &str) -> Option<impl Future<Output = Option<bool>> + use<>> {
         let chat = self.chat_mut(id).filter(|c| c.takes(&Words { text: text.into(), foreign: true, ..Default::default() }))?;
         // It goes to an agent, for which nothing names a file or gives OMP an order, as in its task.
-        let text = safe("", text, "", "", Path::new(&chat.known.project));
+        let text = safe("", text, "", "", Path::new(chat.known.place()));
         let answer = chat.link.as_ref()?.call(json!({ "type": "steer", "message": text })).1;
         chat.next.slipped.push(text);
         Some(async move { answer.await.ok().map(|a| a["success"] != false) })

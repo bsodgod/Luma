@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, parse, resolve } from "node:path";
+import { dirname, join, parse, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { redact } from "./secrets.mjs";
 
@@ -25,9 +25,19 @@ function settings() {
     }
 }
 
+/** The original of a folder that lies in a separate copy, or the folder itself. The same as in `folders.mjs`. */
+export function original(dir) {
+    const start = resolve(dir);
+    for (let at = start; at !== dirname(at); at = dirname(at)) {
+        const note = join(dirname(at), "luma-copy.txt");
+        if (existsSync(note)) return join(readFileSync(note, "utf8"), relative(at, start));
+    }
+    return start;
+}
+
 /** The folder whose Vault the Vault page and the Vault's tools use for `dir`; see `registerDirProject` in `hub-rpc.mjs`. */
 export function place(dir) {
-    const start = resolve(dir), same = (a, b) => a.toLowerCase() === b.toLowerCase(), home = resolve(homedir());
+    const start = original(dir), same = (a, b) => a.toLowerCase() === b.toLowerCase(), home = resolve(homedir());
     if (same(start, home) || same(start, parse(start).root) || start.toLowerCase().includes("\\system32")) return "general";
     for (let at = start, n = 0; n < 10 && !same(at, home); at = dirname(at), n++) if (existsSync(join(at, ".git"))) return at;
     return start;

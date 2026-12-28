@@ -2,7 +2,7 @@
 // Luma writes the routes into OMP's folder, where every OMP on this computer follows them.
 // The window writes them next to itself instead, and hands them to its own chats.
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, linkSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +11,7 @@ import { keysIn } from "./secrets.mjs";
 
 export * from "./omp-bridge.luma.mjs";
 export { redact } from "./secrets.mjs";
+export * from "./vaultkit.mjs";
 
 // Luma names an agent's run by its chat's file if that is not called what OMP calls them, with a `slugify` that is gone
 // since its 1.2.0. One such file would keep the Swarm and Usage pages from showing anything.
@@ -34,6 +35,17 @@ export function syncLumaToOmp({ pluginRoot, mapProvider = (p) => p, ...rest } = 
 // What `repairs.json` puts into Luma's scripts.
 
 const plain = (folder) => `${path.resolve(folder).replaceAll("\\", "/").replace(/\/+$/, "").toLowerCase()}/`;
+
+/** The original of a folder that lies in a separate copy, or the folder itself. The same as in `folders.mjs`. */
+export function original(folder) {
+    if (!folder) return folder;
+    const start = path.resolve(folder);
+    for (let at = start; at !== path.dirname(at); at = path.dirname(at)) {
+        const note = path.join(path.dirname(at), "luma-copy.txt");
+        if (existsSync(note)) return path.join(readFileSync(note, "utf8"), path.relative(at, start));
+    }
+    return folder;
+}
 
 /** Whether a folder is still there. One on a drive or a computer that does not answer is taken to be. */
 const stands = (folder) => /^[\\/]{2}/.test(folder) || !existsSync(path.parse(path.resolve(folder)).root) || existsSync(folder);
@@ -106,11 +118,60 @@ export function readWhole(file) {
     }
 }
 
+// What a change to a document began with, by its file.
+let began = null;
+const CHANGED = Symbol("changed meanwhile"), bytesOf = (file) => existsSync(file) ? readFileSync(file) : Buffer.alloc(0);
+
+/**
+ * Does something that reads a document and writes it back. Other programs, such as Obsidian, save the same files and know
+ * nothing of Luma's lock. If one did so meanwhile, this begins again with what is there now.
+ */
+export function settled(action) {
+    const outer = began;
+    try {
+        for (let left = 20; ; left--) {
+            began = new Map();
+            try {
+                return action();
+            } catch (error) {
+                if (error !== CHANGED) throw error;
+                if (!left) throw new Error("Another program keeps changing this document, so nothing was changed. Try again in a moment.");
+                wait(25);
+            }
+        }
+    } finally {
+        began = outer;
+    }
+}
+
 /** Puts a finished file in the place of the old one, also when another program holds that for a moment. */
 export function swap(from, to, rename = renameSync) {
     for (const ms of [50, 200, 0]) {
         try {
-            return rename(from, to);
+            const had = began?.get(path.resolve(to));
+            if (had && !had.equals(bytesOf(to))) {
+                rmSync(from, { force: true });
+                throw CHANGED;
+            }
+            if (!had?.length) return rename(from, to);
+            // The other program can save between that look and this. So the old file keeps a second name until that is known.
+            const old = `${from}.old`;
+            try {
+                linkSync(to, old);
+            } catch {
+                // Not every drive can do that.
+                return rename(from, to);
+            }
+            try {
+                rename(from, to);
+                if (!readFileSync(old).equals(had)) {
+                    renameSync(old, to);
+                    throw CHANGED;
+                }
+            } finally {
+                rmSync(old, { force: true });
+            }
+            return;
         } catch (error) {
             const held = ["EPERM", "EACCES", "EBUSY"].includes(error.code);
             if (held && ms) {
@@ -138,7 +199,12 @@ export function keepKeys(file, next) {
 
 /** The text of a document, whatever wrote it. Read as UTF-8 only, an old file would lose its umlauts at the next save. */
 export function textOf(file) {
-    const bytes = readFileSync(file), as = (kind) => new TextDecoder(kind).decode(bytes);
+    let bytes = readFileSync(file);
+    // Many programs empty a file before they write it.
+    for (let left = 10; began && !bytes.length && left && Date.now() - statSync(file).mtimeMs < 1000; left--) wait(25), bytes = readFileSync(file);
+    // What it read first counts, for that is what it changes.
+    if (began && !began.has(path.resolve(file))) began.set(path.resolve(file), bytes);
+    const as = (kind) => new TextDecoder(kind).decode(bytes);
     if (bytes[0] === 0xff && bytes[1] === 0xfe) return as("utf-16le");
     if (bytes[0] === 0xfe && bytes[1] === 0xff) return as("utf-16be");
     // Without a mark, plain letters in UTF-16 have a zero beside each.

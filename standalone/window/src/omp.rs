@@ -420,7 +420,7 @@ fn only_files() -> String {
 /// has its own part to do, so it is not told to hand work on. The chat gets its `own` tools of the window's than those for
 /// the history. Of the accounts in `left` nothing goes along.
 pub fn start(chat: &Known, from: Option<&str>, model: &str, left: &Left, own: Vec<&HostTool>) -> Result<(Link, mpsc::UnboundedReceiver<Value>), String> {
-    let (project, session, mode) = (Path::new(&chat.project), chat.id.as_str(), chat.may());
+    let (project, session, mode) = (Path::new(chat.place()), chat.id.as_str(), chat.may());
     let omp = hub::omp().ok_or("OMP is missing. Install it, then try again.")?;
     let protection = protect(&omp, project, mode, model.split('/').next().unwrap_or_default(), left)?;
     let mut command = Command::new(&omp);
@@ -439,7 +439,11 @@ pub fn start(chat: &Known, from: Option<&str>, model: &str, left: &Left, own: Ve
     command.args(plugins(chat, ALL.iter().filter_map(|f| f.folders))?);
     // OMP would take a project's file of this name before the person's.
     let more = hub::agent().join("APPEND_SYSTEM.md");
-    command.arg("--append-system-prompt").arg(if more.is_file() { more } else { write("nothing.md", "")? });
+    let more = if more.is_file() { more } else { write("nothing.md", "")? };
+    command.arg("--append-system-prompt").arg(match &chat.apart {
+        Some(apart) => write(&format!("apart-{}.md", chat.swarm.split('/').next().unwrap_or_default()), &format!("{}\n\n{}\n", std::fs::read_to_string(&more).unwrap_or_default(), apart.hint(&chat.project)))?,
+        None => more,
+    });
     let routes = hub::package().join("config.yml");
     if routes.is_file() {
         command.arg("--config").arg(routes);
@@ -493,7 +497,7 @@ fn ask_first(looks: &[&str], direct: bool) -> String {
 
 /// What keeps agents from doing what the person should be asked about, what keeps API keys unused, what gives chats their
 /// memory, what a model hears that is to show a plan first, and what lets one use the computer; see `guard.mjs`, `permits.mjs`, `apikeys/wall.mjs`,
-/// `memory.mjs`, `ahead/plan.mjs` and `computer/computer.mjs`.
+/// `memory.mjs`, `spent.mjs`, `ahead/plan.mjs` and `computer/computer.mjs`.
 pub fn add_ons(package: &Path) -> std::io::Result<()> {
     // Luma looks for keys while a chat starts.
     static ONE: Mutex<()> = Mutex::new(());
@@ -501,12 +505,13 @@ pub fn add_ons(package: &Path) -> std::io::Result<()> {
     // OMP leaves out one that misses a file it loads, so that comes first.
     hub::put(&package.join("secrets.mjs"), include_bytes!("secrets.mjs"))?;
     hub::put(&package.join("guard.mjs"), include_bytes!("guard.mjs"))?;
+    hub::put(&package.join("spent.mjs"), include_bytes!("spent.mjs"))?;
     hub::put(&package.join("permits.mjs"), include_bytes!("permits.mjs"))?;
     hub::put(&package.join("memory.mjs"), include_bytes!("memory.mjs"))?;
     hub::put(&package.join("ahead.mjs"), include_bytes!("ahead/plan.mjs"))?;
     hub::put(&package.join("computer.mjs"), crate::computer::SCRIPT)?;
     hub::put(&package.join("wall.mjs"), apikeys::WALL)?;
-    hub::put(&package.join("package.json"), br#"{ "name": "luma-window", "private": true, "omp": { "extensions": ["./wall.mjs", "./guard.mjs", "./memory.mjs", "./ahead.mjs", "./computer.mjs"] } }"#)
+    hub::put(&package.join("package.json"), br#"{ "name": "luma-window", "private": true, "omp": { "extensions": ["./wall.mjs", "./guard.mjs", "./memory.mjs", "./ahead.mjs", "./computer.mjs", "./spent.mjs"] } }"#)
 }
 
 fn string(value: &Value) -> String {

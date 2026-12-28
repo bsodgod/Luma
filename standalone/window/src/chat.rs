@@ -1168,20 +1168,20 @@ impl Luma {
         let known = provider(&chat.model) == provider(model) || chat.accounts.contains(&provider(model));
         if chat.link.is_some() && (known || chat.running() || chat.loading || chat.shortening) {
             // OMP runs, but it can do nothing in a folder that is away.
-            if !folders::there(&chat.known.project) {
-                let folder = folders::look(&chat.known.project);
+            if !folders::there(chat.known.place()) {
+                let folder = folders::look(chat.known.place());
                 chat.folder = Some(folder);
                 if folder != folders::Is::There {
-                    return Err(folder.why(&chat.known.project));
+                    return Err(folder.why(chat.known.place()));
                 }
             }
             return Ok(());
         }
         chat.rest();
-        let folder = folders::look(&chat.known.project);
+        let folder = folders::look(chat.known.place());
         chat.folder = Some(folder);
         if folder != folders::Is::There {
-            return Err(folder.why(&chat.known.project));
+            return Err(folder.why(chat.known.place()));
         }
         chat.leaving.take().into_iter().for_each(Leaving::hurry);
         let (link, events) = omp::start(&chat.known, chat.source.as_ref().map(|s| s.chat.as_str()), model, &left, features::tools(&chat.known))?;
@@ -1364,7 +1364,7 @@ impl Luma {
                     if ask.kind == Kind::Approval && m.tools.iter().any(|t| t.id == ask.call && t.title.starts_with("lsp")) {
                         ask.text += "\n\nThis starts a language server. Some run code of the folder, such as its build scripts.";
                     }
-                    if ask.text.contains("$$") && (!crate::jobs::local(Path::new(&chat.known.project)) || Path::new(&chat.known.project).join(".omp/secrets.yml").exists()) {
+                    if ask.text.contains("$$") && (!crate::jobs::local(Path::new(chat.known.place())) || Path::new(chat.known.place()).join(".omp/secrets.yml").exists()) {
                         ask.text += "\n\nCareful: $$…$$ stands for words that OMP hides. This folder may have its own list of them, so it can be any command.";
                     }
                 }
@@ -1453,6 +1453,12 @@ impl Luma {
         }
         self.compare(id, cx);
         self.remeasure_last(id, cx);
+        // Of an answer that OMP went on with on another model nobody knows which one it speaks of.
+        let model = |c: &Chat| c.messages.last().filter(|m| !m.notes.iter().any(|n| n.starts_with("OMP switched"))).map(|m| (m.model.to_string(), m.end == End::Done));
+        let heard = self.chat_mut(id).filter(|c| over && !c.running()).and_then(|c| Some((model(c)?, c.outcome()?)));
+        if let Some(((model, done), out)) = heard {
+            self.spent_heard(&model, (!done).then_some(out.fault), out.until);
+        }
         self.member_heard(id, turn, window, cx);
         self.send_waiting(id, window, cx);
         // With the next message on its way there is nothing to come back for.
@@ -1639,7 +1645,7 @@ impl Luma {
                     }
                 }
                 let before = || begun.map_or(String::new(), |b| b.before) + &this.put_back_news(&id, &worded, cx);
-                let text = if again { "/retry".into() } else { recipes::safe(&before(), &worded, &brought.unwrap_or_default(), &theirs, Path::new(&known.project)) };
+                let text = if again { "/retry".into() } else { recipes::safe(&before(), &worded, &brought.unwrap_or_default(), &theirs, Path::new(known.place())) };
                 let chat = this.chat_mut(&id)?;
                 let link = chat.link.as_ref()?;
                 if let Some(level) = say.effort {

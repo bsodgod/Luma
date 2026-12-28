@@ -104,9 +104,17 @@ pub struct Known {
     /// The person lets its model use the apps of this computer.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub computer: bool,
+    /// Its swarm works in a separate copy of the folder.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub apart: Option<crate::apart::Apart>,
 }
 
 impl Known {
+    /// The folder in which it works. For everything but files it belongs to `project`.
+    pub fn place(&self) -> &str {
+        self.apart.as_ref().filter(|a| a.there()).map_or(&self.project, |a| &a.place)
+    }
+
     /// Whether the accounts that the person named in a route or in OMP come along, also those that are paid by use. The
     /// members of a swarm have one part to do, and are told to start no agents.
     pub fn takes_named(&self) -> bool {

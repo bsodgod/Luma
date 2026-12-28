@@ -417,7 +417,7 @@ impl Luma {
         if usable(&self.state.snapshot, &model, &by(chat, m)).is_none() {
             return self.fail(format!("{} cannot check this now. Pick another model.", view::name(&model)), window, cx);
         }
-        let job = Job { chat: chat.known.id.clone(), folder: chat.known.project.clone(), turn, changed: m.changed().unwrap_or_default().to_vec(), model: model.clone(), alone: false };
+        let job = Job { chat: chat.known.id.clone(), folder: chat.known.place().into(), turn, changed: m.changed().unwrap_or_default().to_vec(), model: model.clone(), alone: false };
         if !self.may_check(&model) {
             self.parts.check.dialog = Some(Dialog::Agree { model, then: view::Then::Check(turn) });
             return cx.notify();
@@ -575,7 +575,7 @@ impl Luma {
             match m.map(|(c, m)| (c, m, m.changed())) {
                 Some((_, _, None)) => self.parts.check.due.push((chat, at, turn)),
                 Some((c, m, Some(changed))) if !changed.is_empty() => {
-                    let (made, changed, folder) = (by(c, m), changed.to_vec(), c.known.project.clone());
+                    let (made, changed, folder) = (by(c, m), changed.to_vec(), c.known.place().to_string());
                     self.check_alone(Job { chat, folder, turn, model: made, changed, alone: true }, window, cx);
                 }
                 _ => {}

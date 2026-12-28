@@ -1,5 +1,7 @@
 //! What an answer changed in the folder: the line under it, the list of files with what is new in each, and Undo.
 
+mod bring;
+
 use super::told::mild;
 use super::{Chat, End, Message, Words, way};
 use crate::Luma;
@@ -71,6 +73,8 @@ pub struct Open {
     /// All that they changed and that was not put back.
     files: Vec<Change>,
     by: By,
+    /// The folder that they can go into, if they are in a separate copy of it.
+    into: Option<String>,
     view: View,
 }
 
@@ -106,6 +110,7 @@ enum View {
     List,
     File { change: Change, text: Text },
     Undo { again: bool, picks: Option<Picks>, busy: bool },
+    Bring { picks: Option<bring::Picks>, busy: bool },
 }
 
 enum Text {
@@ -275,8 +280,8 @@ pub fn told_lines(folder: &str, change: &Change) -> Value {
 
 impl Open {
     /// What a swarm changed.
-    pub fn swarm(id: &str, folder: &str, answers: &[Arc<Answer>], files: Vec<Change>, by: By) -> Self {
-        Self { id: id.into(), whose: Whose::Swarm, folder: folder.into(), answers: answers.to_vec(), files, by, view: View::List }
+    pub fn swarm(id: &str, folder: &str, into: Option<String>, answers: &[Arc<Answer>], files: Vec<Change>, by: By) -> Self {
+        Self { id: id.into(), whose: Whose::Swarm, folder: folder.into(), into, answers: answers.to_vec(), files, by, view: View::List }
     }
 }
 
@@ -544,7 +549,7 @@ impl Luma {
         let chat = self.chat()?;
         let answers = Some(chat.made(whose)).filter(|a| !a.is_empty())?;
         let files = if let Whose::At(_) = whose { answers[0].files.clone() } else { undo::together(&answers.iter().map(|a| &**a).collect::<Vec<_>>()) };
-        Some(Open { id: chat.known.id.clone(), whose, folder: chat.known.project.clone(), answers, files, by: By::new(), view: View::List })
+        Some(Open { id: chat.known.id.clone(), whose, folder: chat.known.project.clone(), answers, files, by: By::new(), into: None, view: View::List })
     }
 
     /// The way to the files of the messages that were left out by going back.
@@ -556,14 +561,14 @@ impl Luma {
     /// Why files in a folder cannot be put back now.
     pub fn at_work(&self, folder: &str) -> Option<&'static str> {
         let runs = self.state.snapshot.runs_summary.active_count > 0;
-        if self.chats.iter().any(|c| c.running() && undo::overlap(&c.known.project, folder)) {
-            Some("A chat is still answering in this folder. Wait for its end or stop it, then undo.")
+        if self.chats.iter().any(|c| c.running() && undo::overlap(c.known.place(), folder)) {
+            Some("A chat is still answering in this folder. Wait for its end or stop it, first.")
         } else if self.board.at_work(folder) {
-            Some("A swarm is still at work in this folder. Wait for its end or stop it, then undo.")
+            Some("A swarm is still at work in this folder. Wait for its end or stop it, first.")
         } else if runs && self.saved.project.as_ref().is_some_and(|p| undo::overlap(p, folder)) {
-            Some("An agent is still at work in this folder. Wait for its end or stop it, then undo.")
+            Some("An agent is still at work in this folder. Wait for its end or stop it, first.")
         } else if self.parts.ran.runs_in(folder) {
-            Some("Your command still runs in this folder. Wait for its end or stop it, then undo.")
+            Some("Your command still runs in this folder. Wait for its end or stop it, first.")
         } else if self.changes.busy {
             Some("Files are being put back right now. Try again in a moment.")
         } else {
@@ -807,6 +812,7 @@ impl Luma {
         Some(match &open.view {
             View::List => self.changes_list(open, cx),
             View::File { change, text } => self.changed_file(change, open.by.get(&change.path), text, cx),
+            View::Bring { picks, busy } => self.bring_form(picks.as_ref(), *busy, cx),
             View::Undo { again, picks, busy } => self.undo_form(open.whose, *again, picks.as_ref(), *busy, cx),
         })
     }
@@ -822,6 +828,13 @@ impl Luma {
         .min_h_0();
         let swarm = open.whose == Whose::Swarm;
         let (left, off) = if swarm { (count > 0, self.at_work(&open.folder).is_some()) } else { (open.answers.iter().any(|a| a.left().next().is_some()), false) };
+        let (left, bring) = (left && open.into.is_none(), left && open.into.is_some());
+        let off = off || open.into.as_ref().is_some_and(|into| self.at_work(into).is_some());
+        let bring = bring.then(|| button("bring-listed", "Apply").outline().disabled(off).on_click(cx.listener(|this, _, window, cx| {
+            if let Some(open) = this.changes.open.take() {
+                this.pick_bring(open, window, cx);
+            }
+        })));
         let undo = left.then(|| button("undo-listed", "Undo").outline().disabled(off).on_click(cx.listener(|this, _, window, cx| {
             if let Some(open) = this.changes.open.take() {
                 this.pick_undo(open, false, window, cx);
@@ -832,8 +845,8 @@ impl Luma {
             Some((Whose::Swarm, id)) => this.explain_swarm(&id, window, cx),
             _ => {}
         }));
-        let foot = foot().flex_wrap().justify_end().child(explain).children(undo).child(self.cancel("Close", cx));
-        let about = format!("Everything that changed in the folder while {}, also by commands or by you. Click a file to see its lines.", if swarm { "the swarm worked" } else { "this answer ran" });
+        let foot = foot().flex_wrap().justify_end().child(explain).children(undo).children(bring).child(self.cancel("Close", cx));
+        let about = format!("Everything that changed in the {} while {}, also by commands or by you. Click a file to see its lines.", if open.into.is_some() { "copy" } else { "folder" }, if swarm { "the swarm worked" } else { "this answer ran" });
         self.modal(640., summary(&open.files), about, body("changes-list").child(list), foot, cx)
     }
 

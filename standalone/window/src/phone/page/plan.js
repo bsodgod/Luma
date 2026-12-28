@@ -21,6 +21,9 @@ const planAgent = (d, a) => {
 
 const planAgain = d => writing("Plan again, but\u2026", { label: "What should be different?", yes: "Plan again", rows: 5, hint: "Fewer agents, and leave the tests to me." }, text => act("team.plan", { id: d.id, draft: d.plan.draft, text }));
 
+/** In the form for a new swarm: it works in a copy, and the person applies what they like of it. */
+const apartSwitch = (now, usual, set) => h("div", "between plan-first", h("span", "", "Work in a copy"), toggle("Work in a copy", now.apart ?? usual, async on => set({ apart: on })));
+
 /** In the form for a new swarm. The PC says from which size on it is the usual thing. */
 const planSwitch = (now, usual, set) => {
   const e = h("div", "between plan-first", h("span", "", "Show me the plan first"), toggle("Show me the plan first", now.plan_first ?? usual.includes(now.size), async on => set({ plan_first: on })));

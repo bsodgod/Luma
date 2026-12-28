@@ -47,6 +47,9 @@ pub const FEATURE: Feature = Feature {
     over_box: Some(Luma::recipes_named),
     dialog: Some((Luma::recipes_dialog, |this| this.parts.recipes.put_aside())),
     on_swarm: Some(|_, squad, cx| {
+        if squad.alone.is_some() {
+            return None;
+        }
         let (text, size, access, skills) = (squad.goal.clone(), squad.size, squad.mode, squad.with.clone());
         let keep = crate::look::button("recipe-of-swarm", "Save as a recipe…").ghost().on_click(cx.listener(move |this, _, window, cx| {
             this.recipes_edit(None, Recipe { kind: What::Swarm, text: text.clone(), size: Some(size), access: Some(access), skills: skills.clone(), ..Default::default() }, window, cx);

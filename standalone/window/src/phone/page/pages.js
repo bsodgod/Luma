@@ -51,12 +51,12 @@ SCREENS["team-new"] = {
     const folder = setting("Folder", () => folderOf()?.name ?? "None", () => choose("Folder", s.folders, now.folder, id => { set({ folder: id }); folder.fresh(); crowded(); return true; }));
     const lead = setting("Lead", () => leadOf()?.name ?? "None", () => choose("Who leads", s.leads.map(l => ({ ...l, about: [l.model, l.paid && "costs extra, by API key"].filter(Boolean).join(", ") })), now.lead, id => { set({ lead: id }); lead.fresh(); return true; }), () => leadOf()?.paid);
     const mode = setting("Access", () => modeOf()?.name ?? "", () => choose("What they may do", s.modes, now.mode, id => { set({ mode: id }); mode.fresh(); crowded(); return true; }));
-    const first = planSwitch(now, s.plan_first, set), planned = () => now.plan_first ?? s.plan_first.includes(now.size);
+    const apart = apartSwitch(now, s.apart, set), first = planSwitch(now, s.plan_first, set), planned = () => now.plan_first ?? s.plan_first.includes(now.size);
     // Who is at work there and what costs extra changes while the goal is written, so what the PC said last counts.
     const latest = () => live?.start ?? s, busy = h("p", "small crowded", "Another swarm is at work in this folder now. Both would change the same files.");
     const crowded = SCREENS["team-new"].fresh = () => { busy.hidden = !latest().folders.find(f => f.id === now.folder)?.busy || modeOf()?.name === "Read only"; };
     const begin = async key => {
-      const made = await act("team.start", { folder: now.folder, goal: goal.value.trim(), size: now.size, lead: now.lead, mode: now.mode, plan_first: planned(), from: plan.from?.id, ...(key && { key }) })
+      const made = await act("team.start", { folder: now.folder, goal: goal.value.trim(), size: now.size, lead: now.lead, mode: now.mode, plan_first: planned(), apart: now.apart ?? s.apart, from: plan.from?.id, ...(key && { key }) })
         .catch(e => { throw /did not answer/.test(e.message) ? new Error("Your PC did not answer. Look whether the swarm is in the list before you try again.") : e; });
       plan.goal = ""; planNew(""); go({ at: "team", id: made.id, deep: true }, true);
     };
@@ -65,7 +65,7 @@ SCREENS["team-new"] = {
       const extra = latest().leads.find(l => l.id === now.lead)?.ask || !planned() && latest().ask;
       return extra ? sure("Start on an API key?", extra, "Start on the API key", () => begin(true), "main") : press(start, () => begin());
     }, "Start the swarm");
-    fill(scroll, ...[s.why && h("p", "soft", s.why), h("div", "form", plan.from && h("div", "between", h("p", "soft", `Continues: ${plan.from.goal.slice(0, 120)}`), button("quiet", () => { planNew(""); SCREENS["team-new"].made = null; draw(); }, "Start fresh")), goal, h("div", "label", "Agents"), pick("Agents", s.sizes.map(n => ({ id: n, name: String(n) })), now.size, n => { set({ size: n }); first.fresh(); }), h("p", "small", `${s.many} More agents use up your plans faster.`), folder, busy, lead, mode, first, start)].filter(Boolean));
+    fill(scroll, ...[s.why && h("p", "soft", s.why), h("div", "form", plan.from && h("div", "between", h("p", "soft", `Continues: ${plan.from.goal.slice(0, 120)}`), button("quiet", () => { planNew(""); SCREENS["team-new"].made = null; draw(); }, "Start fresh")), goal, h("div", "label", "Agents"), pick("Agents", s.sizes.map(n => ({ id: n, name: String(n) })), now.size, n => { set({ size: n }); first.fresh(); }), h("p", "small", `${s.many} More agents use up your plans faster.`), folder, busy, lead, mode, first, apart, h("p", "small", "In a copy nothing changes in your folder until you apply it."), start)].filter(Boolean));
     start.disabled = !!s.why; crowded();
     // It goes on where the first one worked.
     folder.disabled = !!plan.from;

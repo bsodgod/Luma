@@ -4,7 +4,7 @@
 
 use crate::link::CREATE_NO_WINDOW;
 use crate::squad::MARK;
-use crate::{hub, keep};
+use crate::{apart, hub, keep};
 use futures::channel::oneshot;
 use futures::executor::block_on;
 use serde::{Deserialize, Serialize};
@@ -212,6 +212,24 @@ pub enum Now {
     /// There is no copy of what it is now, so it must stay.
     Uncovered,
 }
+
+/// How a change from a separate copy fits into the folder, which may have gone on meanwhile.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Fit {
+    /// Nobody touched the file since the copy was made.
+    Same,
+    /// The folder has it already.
+    There,
+    /// The file was changed in other places too, and both go together.
+    Joins,
+    /// Both changed the same lines, or it is no text.
+    Clash,
+    /// There is no copy of what it is now, so it must stay.
+    Uncovered,
+}
+
+/// What a file holds, or nothing if there is none.
+type Bytes = Option<Vec<u8>>;
 
 /// Runs a job on a folder after those asked for earlier. The job may block, so this is for the background.
 fn queued<T, F: FnOnce() -> T>(folder: &str, job: F) -> impl Future<Output = T> + use<T, F> {
@@ -431,6 +449,19 @@ impl Run {
 impl Drop for Run {
     fn drop(&mut self) {
         let _ = self.child.lock().unwrap().kill();
+    }
+}
+
+/// Reads files out of the copies, one after the other.
+struct Reader {
+    _run: Run,
+    to: ChildStdin,
+    from: BufReader<ChildStdout>,
+}
+
+impl Reader {
+    fn get(&mut self, blob: &str) -> Result<Bytes, String> {
+        if blob.is_empty() { Ok(None) } else { content(blob, &mut self.to, &mut self.from).map(Some).ok_or("its copy is gone".into()) }
     }
 }
 
@@ -815,6 +846,19 @@ impl Shelf {
         files.iter().filter(|p| !known.contains(*p) && self.place(p).is_some_and(|p| p.is_file())).cloned().collect()
     }
 
+    /// Some of what was done in this separate copy is in the folder now, so it is not listed here any more. Gives what is left.
+    pub fn brought(&self, id: &str, picked: &[Change]) -> Vec<Answer> {
+        let gone: HashSet<&str> = picked.iter().map(|c| c.path.as_str()).collect();
+        let mut all: Vec<_> = self.answers().into_iter().filter(|a| a.chat == id).collect();
+        for answer in &mut all {
+            answer.files.retain(|c| !gone.contains(c.path.as_str()));
+            answer.back.retain(|c| !gone.contains(c.path.as_str()));
+            self.keep(answer);
+        }
+        all.retain(|a| !a.files.is_empty());
+        all
+    }
+
     /// Saves an answer, and makes room when the folder's copies grew too much.
     pub fn keep(&self, answer: &Answer) {
         if answer.entry.is_empty() {
@@ -849,6 +893,133 @@ impl Shelf {
         let name = |blob: &str, mark: &str| if blob.is_empty() { "/dev/null".into() } else { format!("{mark}/{}", change.path) };
         let end = if said.len() as u64 == SHOWN { text.rfind('\n').unwrap_or(at) } else { text.len() };
         Ok(format!("--- {}\n+++ {}{}", name(&change.old, "a"), name(&change.new, "b"), &text[at..end.max(at)]))
+    }
+
+    fn reader(&self) -> Result<Reader, String> {
+        let (_run, to, from) = Run::start(self.command(&["cat-file", "--batch"]), Instant::now() + MOST).map_err(|e| self.why(e))?;
+        Ok(Reader { _run, to, from })
+    }
+
+    /// Lays the files of a copy into another folder, which is empty.
+    pub fn pour(&self, copy: &Copy, to: &Path) -> Result<(), String> {
+        let mut reader = self.reader()?;
+        for (path, (stamp, blob)) in &copy.files {
+            let file = to.join(path.replace('/', "\\"));
+            let bytes = reader.get(blob)?.unwrap_or_default();
+            let lay = || {
+                fs::create_dir_all(file.parent().unwrap_or(to))?;
+                let mut open = File::create(&file)?;
+                open.write_all(&bytes)?;
+                // Programs that build things go by the date.
+                if stamp[1] > 0 { open.set_modified(UNIX_EPOCH + Duration::from_micros(stamp[1].saturating_sub(filetime(0)) / 10)) } else { Ok(()) }
+            };
+            lay().map_err(|e| format!("{path} cannot be copied: {e}"))?;
+        }
+        Ok(())
+    }
+
+    /// What is in a separate copy that Git ignores: files, and whole folders, which end in a stroke. The copy began without any.
+    pub fn ignored(&self) -> Result<Vec<String>, String> {
+        let mut command = self.command(&["ls-files", "-z", "--others", "--ignored", "--directory", "--full-name", "--exclude-per-directory=.gitignore", "--", ":/"]);
+        command.env("GIT_WORK_TREE", plain(&self.folder)).env_remove("GIT_LITERAL_PATHSPECS");
+        let (run, input, from) = Run::start(command, Instant::now() + MOST).map_err(|e| self.why(e))?;
+        drop(input);
+        let mut said = vec![];
+        from.take(MB).read_to_end(&mut said).map_err(|e| self.why(e))?;
+        if (said.len() as u64) < MB && !run.end() {
+            return Err(self.why("it failed"));
+        }
+        Ok(String::from_utf8_lossy(&said).split('\0').filter(|p| !p.is_empty()).map(Into::into).collect())
+    }
+
+    /// Joins two changes of a text that began as `old`, or nothing if both changed the same lines. A program that saved
+    /// it with other line ends did not change every line: the text keeps the ends it has now.
+    fn join(&self, now: &[u8], old: &[u8], new: &[u8]) -> Option<Vec<u8>> {
+        let ends = [now, old, new].map(line_ends);
+        if ends.iter().any(|e| *e != ends[0]) && ends.iter().all(Option::is_some) {
+            let [now, old, new] = [now, old, new].map(unix);
+            let both = self.join_lines(&now, &old, &new)?;
+            return Some(if ends[0] == Some(true) { windows(&both) } else { both });
+        }
+        self.join_lines(now, old, new)
+    }
+
+    fn join_lines(&self, now: &[u8], old: &[u8], new: &[u8]) -> Option<Vec<u8>> {
+        let part = self.dir.join(format!("join-{}", uuid::Uuid::new_v4().simple()));
+        let lay = || {
+            fs::create_dir_all(&part)?;
+            fs::write(part.join("now"), now)?;
+            fs::write(part.join("old"), old)?;
+            fs::write(part.join("new"), new)
+        };
+        let file = |name: &str| plain(&part.join(name));
+        let both = lay().ok().and_then(|()| self.ask(&["merge-file", "-p", "-q", &file("now"), &file("old"), &file("new")], "", 3 * LARGE).ok());
+        let _ = fs::remove_dir_all(&part);
+        both
+    }
+
+    /// How changes from a separate copy, whose shelf is `from`, fit into this folder as it is now. With what each file is
+    /// here, and what it would be.
+    fn fitted(&self, from: &Self, now: &Copy, changes: &[Change]) -> Result<Vec<(Fit, Bytes, Bytes)>, String> {
+        let (mut here, mut there) = (self.reader()?, from.reader()?);
+        let mut one = |c: &Change| {
+            let state = self.state(now, c);
+            let is = now.files.get(&c.path).map_or("", |f| &f.1);
+            let (is, new) = (here.get(is)?, there.get(&c.new)?);
+            Ok(match state {
+                Now::Uncovered => (Fit::Uncovered, is, new),
+                Now::Same => (Fit::There, is, new),
+                Now::Back => (Fit::Same, is, new),
+                Now::Changed => match (&is, there.get(&c.old)?, &new) {
+                    (Some(is), Some(old), Some(new)) if let Some(both) = self.join(is, &old, new) => (Fit::Joins, Some(is.clone()), Some(both)),
+                    _ => (Fit::Clash, is, new),
+                },
+            })
+        };
+        changes.iter().map(|c| one(c).map_err(|why: String| format!("{} ({why})", c.path))).collect()
+    }
+
+    /// The same for the person to look at, with the copy of this folder that it goes by.
+    pub fn fits_in(&self, from: &Self, changes: &[Change]) -> Result<(Copy, Vec<Fit>), String> {
+        let now = self.around(changes)?;
+        let all = self.fitted(from, &now, changes)?.into_iter().map(|f| f.0).collect();
+        Ok((now, all))
+    }
+
+    /// Brings changes from a separate copy into this folder: all of them, or none if one cannot be written. `shown` is the
+    /// copy that the person decided by. What is noted down can be undone like the work of a chat or swarm called `id`.
+    pub fn bring(&self, from: &Self, id: &str, picked: &[Change], shown: &Copy) -> Result<Answer, String> {
+        let now = self.around(picked)?;
+        let blob = |copy: &Copy, c: &Change| copy.files.get(&c.path).map(|f| f.1.clone());
+        if let Some(late) = picked.iter().find(|c| blob(&now, c) != blob(shown, c)) {
+            return Err(format!("Nothing was changed, because {} was changed just now. Look at it again.", late.path));
+        }
+        let all: Vec<_> = picked.iter().zip(self.fitted(from, &now, picked)?).filter(|(_, f)| f.0 != Fit::There).collect();
+        if let Some((c, _)) = all.iter().find(|(_, f)| f.0 == Fit::Uncovered) {
+            return Err(format!("Nothing was changed, because Luma cannot copy what {} is now.", c.path));
+        }
+        let mut done: Vec<(&str, &Bytes, &Bytes)> = vec![];
+        // Files that go make room first, in case a folder has to stand where one was.
+        for (c, (_, is, new)) in all.iter().filter(|(_, f)| f.2.is_none()).chain(all.iter().filter(|(_, f)| f.2.is_some())) {
+            let Err(why) = self.put(&c.path, is.as_deref(), new.as_deref()) else {
+                done.push((&c.path, is, new));
+                continue;
+            };
+            let mut stay = vec![];
+            for (path, is, new) in done.into_iter().rev() {
+                if self.put(path, new.as_deref(), is.as_deref()).is_err() {
+                    let kept = self.home.join("rescued").join(id).join(path.replace('/', "\\"));
+                    let _ = fs::create_dir_all(kept.parent().unwrap_or(&self.home)).and_then(|()| fs::write(&kept, is.as_deref().unwrap_or_default()));
+                    stay.push(path);
+                }
+            }
+            let rest = if stay.is_empty() { String::new() } else { format!(" These could not be put back: {}. What they were is in {}.", stay.join(", "), plain(&self.home.join("rescued").join(id))) };
+            return Err(format!("{}{} ({why}).{rest}", if stay.is_empty() { "Nothing was changed, because one file could not be written: " } else { "One file could not be written: " }, c.path));
+        }
+        let after = self.around(picked)?;
+        let mut files = self.compare(&now, &after)?;
+        files.retain(|f| picked.iter().any(|c| c.path == f.path));
+        Ok(self.answer(id, format!("apart-{}", tick()), &now, &after, files))
     }
 
     /// How the file of a change is now.
@@ -903,14 +1074,19 @@ impl Shelf {
     }
 
     fn restore(&self, now: &Copy, change: &Change, to: &mut ChildStdin, from: &mut BufReader<ChildStdout>) -> Result<(), String> {
-        let file = self.place(&change.path).filter(|_| !self.linked(&change.path, &mut HashMap::new())).ok_or("it is not in this folder")?;
         let mut copied = |blob: &str| content(blob, to, from).ok_or("its copy is gone");
-        let blob = if change.old.is_empty() { vec![] } else { copied(&change.old)? };
+        let blob = if change.old.is_empty() { None } else { Some(copied(&change.old)?) };
         let there = now.files.get(&change.path).map(|f| copied(&f.1)).transpose()?;
-        if change.old.is_empty() {
-            let _held = still(&file, there.as_deref())?;
+        self.put(&change.path, there.as_deref(), blob.as_deref())
+    }
+
+    /// Gives a file other contents, or deletes it, if it still holds what is taken for `there`.
+    fn put(&self, path: &str, there: Option<&[u8]>, blob: Option<&[u8]>) -> Result<(), String> {
+        let file = self.place(path).filter(|_| !self.linked(path, &mut HashMap::new())).ok_or("it is not in this folder")?;
+        let Some(blob) = blob else {
+            let _held = still(&file, there)?;
             return fs::remove_file(&file).map_err(refused);
-        }
+        };
         let above = file.parent().ok_or("it is not in this folder")?;
         fs::create_dir_all(above).map_err(refused)?;
         if there.is_none() && fs::symlink_metadata(&file).is_ok_and(|m| m.is_dir()) {
@@ -919,8 +1095,8 @@ impl Shelf {
         // Beside it first, so that a full disk cannot leave half a file.
         let part = above.join(format!(".luma-{}.part", uuid::Uuid::new_v4().simple()));
         let swap = || {
-            OpenOptions::new().write(true).create_new(true).open(&part).and_then(|mut f| f.write_all(&blob)).map_err(refused)?;
-            let held = still(&file, there.as_deref())?;
+            OpenOptions::new().write(true).create_new(true).open(&part).and_then(|mut f| f.write_all(blob)).map_err(refused)?;
+            let held = still(&file, there)?;
             let moved = fs::rename(&part, &file).or_else(|_| {
                 // Not every disk can do it while the file is open.
                 drop(held);
@@ -936,6 +1112,16 @@ impl Shelf {
         swap().inspect_err(|_| drop(fs::remove_file(&part)))
     }
 
+    /// It is of a separate copy that a swarm or an agent works in. What that has is nowhere else, so nothing here gets too old.
+    fn apart(&self) -> bool {
+        within(&self.folder, &apart::root(&self.home)) && self.folder.exists()
+    }
+
+    /// Deletes all copies of this folder, which is gone itself.
+    pub fn drop_all(&self) {
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+
     /// The copies in use now.
     fn held(&self) -> Vec<String> {
         HELD.lock().unwrap().iter().filter(|n| self.dir.join("refs/luma").join(n).exists()).cloned().collect()
@@ -948,7 +1134,7 @@ impl Shelf {
         for file in fs::read_dir(self.dir.join("by")).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "json")) {
             let head: Head = read(&file)?;
             let id = file.file_stem().unwrap_or_default().to_string_lossy();
-            if held.contains(&head.held) || head.at + DAYS * 86_400 > now && listed(&self.home, &id) {
+            if held.contains(&head.held) || self.apart() || head.at + DAYS * 86_400 > now && listed(&self.home, &id) {
                 names.push(head.held);
             } else {
                 let _ = fs::remove_file(&file);
@@ -960,6 +1146,9 @@ impl Shelf {
     /// Forgets old answers, and deletes the copies nobody needs any more. What cannot be read now stays as it is. Says
     /// whether the rest may go when all copies together take too much.
     fn tidy(&self, now: u64) -> bool {
+        if self.apart() {
+            return false;
+        }
         let held = self.held();
         let (Some(mut all), Some(last), Some(by)) = (self.kept(), read::<Seen>(&self.dir.join("seen.json")), self.waiting(now, &held)) else { return false };
         // Nobody knows which copies were for a list that was damaged, so all of them stay as long as it would have.
@@ -1001,6 +1190,16 @@ impl Copy {
     /// The file was there but not copied, so nothing can be said about it.
     fn covers_not(&self, path: &str) -> bool {
         self.skipped.contains_key(path) || path.match_indices('/').any(|(at, _)| self.skipped.contains_key(&path[..=at]))
+    }
+
+    /// How much its files take.
+    pub fn bytes(&self) -> u64 {
+        self.files.values().map(|(stamp, _)| stamp[0]).sum()
+    }
+
+    /// What is there, but not in it.
+    pub fn lacks(&self) -> Vec<String> {
+        self.skipped.keys().map(|p| p.trim_end_matches('/').into()).collect()
     }
 
     /// Folders with their own Git, which are not in it.
@@ -1177,9 +1376,27 @@ fn refused(error: io::Error) -> String {
     }
 }
 
+/// Whether every line of a text ends the way Windows does it (true) or none does (false). Nothing if it is mixed.
+fn line_ends(text: &[u8]) -> Option<bool> {
+    let all = text.iter().filter(|b| **b == b'\n').count();
+    match text.windows(2).filter(|w| w == b"\r\n").count() {
+        0 => Some(false),
+        some => (some == all).then_some(true),
+    }
+}
+
+fn unix(text: &[u8]) -> Vec<u8> {
+    let next = text.iter().skip(1).map(Some).chain([None]);
+    text.iter().zip(next).filter(|(b, next)| !(**b == b'\r' && *next == Some(&b'\n'))).map(|(b, _)| *b).collect()
+}
+
+fn windows(text: &[u8]) -> Vec<u8> {
+    text.iter().flat_map(|b| if *b == b'\n' { &b"\r\n"[..] } else { std::slice::from_ref(b) }).copied().collect()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{AGAIN, Answer, BIG, Change, Copy, DAYS, MB, Now, PATIENCE, STILL, Shelf, Walk, filetime, find_git, now, move_copies, over, overlap, put_back, queued, recall, spared, still, together, whole, within};
+    use super::{AGAIN, Answer, BIG, Change, Copy, DAYS, Fit, MB, Now, PATIENCE, STILL, Shelf, Walk, filetime, find_git, now, move_copies, over, overlap, put_back, queued, recall, spared, still, together, whole, within};
     use std::array::from_mut;
     use std::fs;
     use std::io::Write as _;
@@ -1288,6 +1505,107 @@ mod tests {
         assert_eq!(shelf.undo(from_mut(&mut answer), true, &all, &shown), Ok((4, vec![])));
         assert_eq!([p.get("a.txt"), p.get("gone.bin"), p.get("new/n.txt"), p.get("sub/ü [x] 日本.txt")], [Some(b"one\r\nTWO\r\nthree\r\n".to_vec()), None, Some(b"hello\n".to_vec()), Some(b"same\nnew\n".to_vec())]);
         assert!(answer.back.is_empty() && answer.news.is_empty() && answer.open(false).len() == 4);
+    }
+
+    /// A folder, and a separate copy of it that somebody worked in: what is changed there.
+    fn apart(p: &Place, work: impl FnOnce(&Place)) -> (Shelf, Shelf, Vec<Change>, Place) {
+        let shelf = p.shelf();
+        let other = Place::new();
+        shelf.pour(&shelf.take().unwrap(), &other.0.join("work")).unwrap();
+        let from = other.shelf();
+        let base = from.take().unwrap();
+        work(&other);
+        let all = from.compare(&base, &from.after(&base).unwrap()).unwrap();
+        (shelf, from, all, other)
+    }
+
+    #[test]
+    fn work_in_a_separate_copy_is_brought_in_and_can_be_undone() {
+        let p = Place::new();
+        p.put("a.txt", "1\r\n2\r\n3\r\n4\r\n5\r\n6\r\n");
+        p.put("same.txt", "x\n");
+        p.put("sub/clash.txt", "one\n");
+        p.put("ü.bin", [0u8, 255, 1]);
+        p.put("gone.txt", "bye\n");
+        p.put("both.txt", "old\n");
+        p.put("out/big.log", "not copied");
+        p.put(".gitignore", "out/\n*.local\n");
+        age(&p.0.join("work/a.txt"));
+        let (shelf, from, all, other) = apart(&p, |c| {
+            assert!(c.get("out/big.log").is_none() && c.get("ü.bin") == Some(vec![0, 255, 1]));
+            let date = |of: &Place| fs::metadata(of.0.join("work/a.txt")).unwrap().modified().unwrap();
+            assert!(date(c).duration_since(date(&p)).unwrap_or_default() < Duration::from_millis(1));
+            c.put("a.txt", "ONE\r\n2\r\n3\r\n4\r\n5\r\n6\r\n");
+            c.put("sub/clash.txt", "theirs\n");
+            c.put("ü.bin", [9u8, 0, 9]);
+            c.put("new/n.txt", "n\n");
+            c.put("both.txt", "both\n");
+            c.remove("gone.txt");
+            c.put("out/x.log", "built");
+            c.put("my.local", "written");
+        });
+        // The folder is as it was, and what Git ignores is not among the changes but can be named.
+        assert_eq!(p.get("a.txt"), Some(b"1\r\n2\r\n3\r\n4\r\n5\r\n6\r\n".to_vec()));
+        assert_eq!(all.iter().map(|c| c.path.as_str()).collect::<Vec<_>>(), ["a.txt", "both.txt", "gone.txt", "new/n.txt", "sub/clash.txt", "ü.bin"]);
+        assert_eq!(from.ignored().unwrap(), ["my.local", "out/"]);
+        // Meanwhile the person went on.
+        p.put("a.txt", "1\r\n2\r\n3\r\n4\r\n5\r\nSIX\r\n");
+        p.put("sub/clash.txt", "mine\n");
+        p.put("both.txt", "both\n");
+        let (shown, fits) = shelf.fits_in(&from, &all).unwrap();
+        assert_eq!(fits, [Fit::Joins, Fit::There, Fit::Same, Fit::Same, Fit::Clash, Fit::Same]);
+        let picked: Vec<_> = all.iter().zip(&fits).filter(|(_, f)| **f != Fit::Clash).map(|(c, _)| c.clone()).collect();
+        let mut answer = shelf.bring(&from, "team-1", &picked, &shown).unwrap();
+        let read = |names: [&str; 5]| names.map(|n| p.get(n).map(|b| String::from_utf8_lossy(&b).into_owned()));
+        let names = ["a.txt", "gone.txt", "new/n.txt", "sub/clash.txt", "same.txt"];
+        assert_eq!(read(names), [Some("ONE\r\n2\r\n3\r\n4\r\n5\r\nSIX\r\n".into()), None, Some("n\n".into()), Some("mine\n".into()), Some("x\n".into())]);
+        assert_eq!((p.get("ü.bin"), p.get("my.local"), answer.files.len()), (Some(vec![9, 0, 9]), None, 4));
+        // What the person had is back with one Undo, also after a restart and without the copy.
+        drop((from, other));
+        assert_eq!(shelf.answers(), [answer.clone()]);
+        let (all, shown) = (answer.open(false), shelf.take().unwrap());
+        assert_eq!(shelf.undo(from_mut(&mut answer), false, &all, &shown), Ok((4, vec![])));
+        assert_eq!(read(names), [Some("1\r\n2\r\n3\r\n4\r\n5\r\nSIX\r\n".into()), Some("bye\n".into()), None, Some("mine\n".into()), Some("x\n".into())]);
+    }
+
+    #[test]
+    fn other_line_ends_are_no_change_of_every_line() {
+        let p = Place::new();
+        let join = |now: &str, old: &str, new: &str| p.shelf().join(now.as_bytes(), old.as_bytes(), new.as_bytes()).map(|b| String::from_utf8(b).unwrap());
+        let (old, new) = ("1\r\n2\r\n3\r\n4\r\n5\r\n", "1\r\n2\r\n3\r\n4\r\nfive\r\n");
+        assert_eq!(join("one\n2\n3\n4\n5\n", old, new).as_deref(), Some("one\n2\n3\n4\nfive\n"));
+        assert_eq!(join("one\r\n2\r\n3\r\n4\r\n5\r\n", old, "1\n2\n3\n4\nfive\n").as_deref(), Some("one\r\n2\r\n3\r\n4\r\nfive\r\n"));
+        assert_eq!(join("1\n2\n3\n4\nmine\n", old, new), None);
+    }
+
+    #[test]
+    fn what_cannot_all_be_brought_in_is_not_brought_in_at_all() {
+        let p = Place::new();
+        for name in ["a", "b", "z"] {
+            p.put(name, "old\n");
+        }
+        let (shelf, from, all, _other) = apart(&p, |c| {
+            c.remove("a");
+            c.put("b", "new\n");
+            c.put("m/n", "new\n");
+            c.put("z", "new\n");
+        });
+        let (shown, _) = shelf.fits_in(&from, &all).unwrap();
+        {
+            let _open = fs::OpenOptions::new().read(true).share_mode(1).open(p.0.join("work/z")).unwrap();
+            let why = shelf.bring(&from, "team-1", &all, &shown).unwrap_err();
+            assert!(why.starts_with("Nothing was changed, because one file could not be written: z ("), "{why}");
+            assert_eq!([p.get("a"), p.get("b"), p.get("m/n")], [Some(b"old\n".to_vec()), Some(b"old\n".to_vec()), None]);
+        }
+        // Saved again after the person looked.
+        p.put("b", "mine\n");
+        assert!(shelf.bring(&from, "team-1", &all, &shown).unwrap_err().contains("b was changed just now"));
+        assert!(shelf.answers().is_empty());
+        // Ticked by hand, theirs goes over it.
+        let (shown, fits) = shelf.fits_in(&from, &all).unwrap();
+        assert_eq!(fits, [Fit::Same, Fit::Clash, Fit::Same, Fit::Same]);
+        assert_eq!(shelf.bring(&from, "team-1", &all, &shown).unwrap().files.len(), 4);
+        assert_eq!([p.get("a"), p.get("b"), p.get("m/n")], [None, Some(b"new\n".to_vec()), Some(b"new\n".to_vec())]);
     }
 
     #[test]

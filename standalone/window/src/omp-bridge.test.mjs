@@ -28,7 +28,7 @@ function lay(from, to = from) {
 before(async () => {
   for (const name of ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs", "omp-extension/luma.mjs", "skills/luma/scripts/run-swarm.mjs", "skills/luma/scripts/run-worker.mjs"]) lay(name);
   lay("mcp-app/dist/omp-bridge.mjs", "mcp-app/dist/omp-bridge.luma.mjs");
-  for (const name of ["omp-bridge.mjs", "secrets.mjs"]) cpSync(join(src, name), join(own, "mcp-app/dist", name));
+  for (const name of ["omp-bridge.mjs", "secrets.mjs", "vaultkit.mjs"]) cpSync(join(src, name), join(own, "mcp-app/dist", name));
   writeFileSync(join(own, "plugin.json"), "{}");
   bridge = await import(pathToFileURL(join(own, "mcp-app/dist/omp-bridge.mjs")));
   memory = await import(pathToFileURL(join(own, "omp-extension/luma.mjs")));
@@ -453,4 +453,170 @@ test("a chat sees no key in the Vault, and neither puts one in nor takes one out
     assert.match(await call("vault_rename", { from: path, to: "02-Notes/moved.md" }), /^Moved/);
     assert.equal(readFileSync(join(dirname(file), "moved.md"), "utf8"), text.replace("end\r\n", "the end\r\nmore\r\n"));
   });
+});
+
+test("two chats and the window write at once, and nothing is lost", async () => {
+  const project = at("projects", "chat"), many = 25;
+  await backend(async ask => {
+    await vault(one => vault(async two => {
+      await one("vault_write", { path: "02-Notes/log.md", content: "# Log\n" });
+      const jobs = [];
+      for (let i = 0; i < many; i++) {
+        for (const [who, call] of [["one", one], ["two", two]]) jobs.push(call("vault_append", { path: "02-Notes/log.md", content: `${who}-${i}.` }));
+        jobs.push(tool(ask, "vault_append", { project, path: "02-Notes/log.md", content: `page-${i}.` }).then(done => assert.ok(done.ok, done.error)));
+      }
+      for (const said of await Promise.all(jobs)) if (said) assert.match(said, /^Appended/);
+      const text = await one("vault_read", { path: "02-Notes/log.md" });
+      for (const who of ["one", "two", "page"]) for (let i = 0; i < many; i++) assert.equal(text.split(`${who}-${i}.`).length, 2, `${who}-${i}`);
+    }));
+    // The settings too: chats register their folders there, while the window saves a note.
+    const folders = Array.from({ length: 8 }, (_, i) => at("projects", `many${i}`));
+    for (const folder of folders) mkdirSync(folder, { recursive: true });
+    await vault(one => vault(async two => {
+      await Promise.all([
+        ...folders.map((folder, i) => (i % 2 ? one : two)("vault_write", { project: folder, path: "02-Notes/a.md", content: "x" })),
+        ...folders.map((_, i) => tool(ask, "ai_hub_upsert_note", { title: `Many ${i}`, content: "x" })),
+      ]);
+    }));
+    const config = JSON.parse(readFileSync(at("data", "config.json"), "utf8"));
+    assert.deepEqual([folders.filter((_, i) => config.vault.projects[`many${i}`]).length, config.notes.filter(n => /^Many \d$/.test(n.title)).length], [8, 8]);
+  });
+});
+
+test("one that writes for long is waited for, and then said", () => {
+  const before = process.env.AI_ORCHESTRATOR_HOME;
+  process.env.AI_ORCHESTRATOR_HOME = at("data");
+  const db = new DatabaseSync(at("data", "writing.lock"));
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    let ran = 0;
+    assert.throws(() => bridge.locked(() => ran++, 100), /^Error: Another chat is writing just now, so nothing was changed\. Try again in a moment\.$/);
+    assert.equal(ran, 0);
+    db.close();
+    // One inside of another does not wait for itself, and an error lets go.
+    assert.throws(() => bridge.locked(() => bridge.locked(() => { throw new Error("mine"); }), 100), /^Error: mine$/);
+    assert.equal(bridge.locked(() => 5, 100), 5);
+  } finally {
+    if (db.isOpen) db.close();
+    if (before === undefined) delete process.env.AI_ORCHESTRATOR_HOME; else process.env.AI_ORCHESTRATOR_HOME = before;
+  }
+});
+
+test("a chat does not write a whole document over what another one put into it", async () => {
+  const path = "01-Active.md", late = /Nothing was changed\. Someone else changed 01-Active\.md since this chat last read it\./;
+  await vault(one => vault(async two => {
+    await one("vault_write", { path, content: "# Now\n\nfirst\n" });
+    // The other one never read it, and it is newer than that chat.
+    assert.match(await two("vault_write", { path, content: "mine" }), late);
+    await two("vault_read", { path, lineLimit: 1 });
+    assert.match(await two("vault_write", { path, content: "mine" }), late);
+    await two("vault_read", { path });
+    assert.match(await two("vault_write", { path, content: "# Now\n\nfirst\nsecond\n" }), /^Updated/);
+    // It may write again, for it knows its own. The first one may not, and adding to it does not make it know the rest.
+    assert.match(await two("vault_write", { path, content: "# Now\n\nfirst\nsecond\nthird\n" }), /^Updated/);
+    assert.match(await one("vault_append", { path, content: "fourth" }), /^Appended/);
+    assert.match(await one("vault_write", { path, content: "first" }), late);
+    assert.match(await one("vault_read", { path }), /first\nsecond\nthird\nfourth/);
+    assert.match(await one("vault_write", { path, content: "all" }), /^Updated/);
+  }));
+  // A chat that begins later got the newest with its memory.
+  await vault(async call => assert.match(await call("vault_write", { path, content: "later" }), /^Updated/));
+});
+
+test("documents that name each other's files belong together, and follow a move", async () => {
+  const project = at("projects", "linked");
+  mkdirSync(project, { recursive: true });
+  await backend(async ask => {
+    const dir = (await look(ask, project)).vault.path, file = name => join(dir, ...name.split("/")), says = name => readFileSync(file(name), "utf8");
+    const put = (name, text) => { mkdirSync(dirname(file(name)), { recursive: true }); writeFileSync(file(name), text); };
+    put("02-Notes/Goal.md", "# Goal\n"), put("02-Notes/two words.md", "# Two\n"), put("02-Notes/README.md", "# Read\n"), put("04-Decisions/plan.md", "# Plan\n");
+    put("02-Notes/links.md", "[a](Goal.md#top \"x\") and [b](<two words.md>), ![c](../04-Decisions/plan.md)\r\n[same](two%20words.md)\r\n");
+    put("02-Notes/names.md", "See `02-Notes/Goal.md` and plan.md, but not README.md.\n");
+    put("02-Notes/none.md", "```\n[a](Goal.md)\n```\nhttps://example.com/Goal.md C:\\x\\Goal.md /tmp/Goal.md `[a](Goal.md)` other/Goal.md Goal.md5 xGoal.md [out](https://example.com/plan.md) [no](gone.md)\n");
+    const links = async name => (await tool(ask, "vault_read", { project, path: name })).data.links.map(l => l.resolvedPath);
+    assert.deepEqual(await links("02-Notes/links.md"), ["02-Notes/Goal.md", "02-Notes/two words.md", "04-Decisions/plan.md"]);
+    assert.deepEqual((await links("02-Notes/names.md")).sort(), ["02-Notes/Goal.md", "04-Decisions/plan.md"]);
+    // `code` around a name is how models write names. A link in it is an example, and yet it names the file.
+    assert.deepEqual(await links("02-Notes/none.md"), ["02-Notes/Goal.md"]);
+    const { graph } = { graph: (await tool(ask, "vault_graph", { project })).data };
+    assert.ok(graph.edges.some(e => e.source === "02-Notes/names.md" && e.target === "04-Decisions/plan.md") && graph.nodes.every(n => n.exists));
+    const move = (from, to) => tool(ask, "vault_rename", { project, from, to }).then(done => assert.ok(done.ok, done.error));
+    await move("02-Notes/Goal.md", "04-Decisions/New (goal).md");
+    assert.equal(says("02-Notes/links.md"), "[a](../04-Decisions/New%20%28goal%29.md#top \"x\") and [b](<two words.md>), ![c](../04-Decisions/plan.md)\r\n[same](two%20words.md)\r\n");
+    assert.equal(says("02-Notes/names.md"), "See `04-Decisions/New (goal).md` and plan.md, but not README.md.\n");
+    // One that moves itself still leads to the same ones.
+    await move("02-Notes/links.md", "links.md");
+    assert.equal(says("links.md"), "[a](04-Decisions/New%20%28goal%29.md#top \"x\") and [b](<02-Notes/two words.md>), ![c](04-Decisions/plan.md)\r\n[same](02-Notes/two%20words.md)\r\n");
+    assert.deepEqual(await links("links.md"), ["04-Decisions/New (goal).md", "02-Notes/two words.md", "04-Decisions/plan.md"]);
+  });
+});
+
+test("a chat hears which documents its new one may belong to", async () => {
+  await vault(async call => {
+    const write = (path, content) => call("vault_write", { path, content });
+    await write("02-Notes/inventory-offsets.md", "# Inventory offsets\n\nItemTable and bucket_index at 0x1400123a0.\n");
+    await write("02-Notes/weather.md", "# Weather\n\nRain.\n");
+    const said = await write("02-Notes/inventory-use.md", "# How the inventory is used\n\nbucket_index comes from ItemTable.\n");
+    assert.match(said, /^Created 02-Notes\/inventory-use\.md .*\nIt links to no other document\. These may be about the same: \[\[02-Notes\/inventory-offsets\]\]\. Link those that are/);
+    assert.ok(!said.includes("weather"));
+    // Not again once it has a link, and not for a session.
+    assert.ok(!(await write("02-Notes/inventory-use.md", "# How the inventory is used\n\nbucket_index, see [[inventory-offsets]].\n")).includes("links to no"));
+    assert.ok(!(await write("03-Sessions/2026-01-01-x.md", "# Inventory\n\nbucket_index ItemTable\n")).includes("links to no"));
+  });
+});
+
+test("the memory lists other notes with what they are called", () => {
+  const cfg = { vault: { rootPath: at("listed") } }, cwd = at("projects", "titles"), dir = join(at("listed"), "titles");
+  const put = (name, text) => { mkdirSync(dirname(join(dir, name)), { recursive: true }); writeFileSync(join(dir, name), text); };
+  mkdirSync(cwd, { recursive: true });
+  put("02-Notes/a.md", "---\ntags: [x]\ntitle: \"How saving works\"\n---\n# Other\n"), put("02-Notes/b.md", "\uFEFF# Second   one\r\n"), put("02-Notes/same-name.md", "# Same name\n");
+  put("02-Notes/none.md", "text"), put("02-Notes/long.md", `# ${"x".repeat(200)}\n`), put("02-Notes/wide.md", Buffer.from("# W\u00FC\n", "latin1"));
+  put("03-Sessions/2026-01-02-auto-x.md", "# Session summary 2026-01-02\n"), put("03-Sessions/2026-01-01-auto-y.md", "# Session summary 2026-01-01\n");
+  const list = () => memory.buildMemory(cfg, cwd).split("## Other notes, newest first per folder\n")[1].split("\n");
+  const said = list();
+  for (const line of ["- 02-Notes/a.md: How saving works", "- 02-Notes/b.md: Second one", "- 02-Notes/same-name.md", "- 02-Notes/none.md", `- 02-Notes/long.md: ${"x".repeat(89)}\u2026`, "- 02-Notes/wide.md"]) assert.ok(said.includes(line), line);
+  assert.equal(said.filter(line => /^- 03-Sessions\/[^:]*$/.test(line)).length, 1);
+  // No kind pushes the others out, and what is left out is said.
+  for (let i = 0; i < 100; i++) put(`04-Decisions/d${i}.md`, `# Decision about ${i}\n`), put(`02-Notes/n${i}.md`, `# Note about ${i}\n`);
+  const full = list(), of = folder => full.filter(line => line.startsWith(`- ${folder}`)).length;
+  assert.deepEqual([of("04-Decisions"), of("02-Notes"), of("03-Sessions"), full.at(-1)], [39, 40, 1, "127 more: find them with vault_search."]);
+});
+
+test("what another program saves meanwhile is not lost", async () => {
+  const project = at("projects", "shared"), many = 40;
+  mkdirSync(project, { recursive: true });
+  await backend(async ask => {
+    const file = join((await look(ask, project)).vault.path, "02-Notes", "both.md");
+    mkdirSync(dirname(file), { recursive: true }), writeFileSync(file, "# Both\n");
+    // It writes into the file, as many editors do, without Luma's lock. If Luma put a new file there in that very moment, it
+    // writes again: what counts is what it had saved.
+    const other = spawn(process.execPath, ["-e", `const fs = require("node:fs"), file = process.argv[1]; let n = 0;
+      const step = () => { const had = fs.readFileSync(file, "utf8"); if (had) try { fs.writeFileSync(file, had + "other-" + n + ".\\n"); if (!fs.readFileSync(file, "utf8").includes("other-" + n + ".")) throw 0; if (++n === ${many}) return; } catch {} setTimeout(step, 7); }; step();`, file]);
+    const ended = new Promise(done => other.on("exit", done));
+    for (let i = 0; i < many; i++) {
+      const done = await tool(ask, "vault_append", { project, path: "02-Notes/both.md", content: `mine-${i}.` });
+      assert.ok(done.ok, done.error);
+    }
+    assert.equal(await ended, 0);
+    const text = readFileSync(file, "utf8"), lost = Array.from({ length: many }, (_, i) => `other-${i}.`).filter(word => !text.includes(word));
+    assert.deepEqual(lost, []);
+  });
+});
+
+test("a change begins again if the document is another one by then, and gives up in the end", () => {
+  const file = at("turn.md"), save = (text) => (writeFileSync(`${file}.tmp`, text), bridge.swap(`${file}.tmp`, file));
+  writeFileSync(file, "a");
+  let tries = 0;
+  bridge.settled(() => {
+    const had = bridge.textOf(file);
+    // The look for keys reads it once more, and that is not what the change began with.
+    if (!tries++) writeFileSync(file, "b"), bridge.textOf(file);
+    save(`${had}+mine`);
+  });
+  assert.deepEqual([readFileSync(file, "utf8"), tries], ["b+mine", 2]);
+  assert.throws(() => bridge.settled(() => { bridge.textOf(file), writeFileSync(file, String(tries++)), save("mine"); }), /^Error: Another program keeps changing this document, so nothing was changed\./);
+  assert.ok(!existsSync(`${file}.tmp`) && readFileSync(file, "utf8") !== "mine");
+  // Elsewhere it is not looked at.
+  save("plain");
+  assert.equal(readFileSync(file, "utf8"), "plain");
 });

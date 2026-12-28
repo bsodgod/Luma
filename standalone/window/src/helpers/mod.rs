@@ -85,13 +85,13 @@ impl Helpers {
 
     /// Whether something would end with the OMP of a chat.
     pub fn needs(&self, chat: &Known) -> bool {
-        self.beside(&chat.id) || self.left.iter().any(|u| u.folder == chat.project)
+        self.beside(&chat.id) || self.left.iter().any(|u| u.folder == chat.place())
     }
 
     /// The names of all that.
     pub fn running(&self, chat: &Known) -> Vec<String> {
         let own = self.teams.get(&chat.id).into_iter().flat_map(|t| t.commands.iter().map(Command::name).chain(t.helpers.iter().filter(|h| h.works()).map(Helper::name)));
-        own.chain(self.left.iter().filter(|u| u.folder == chat.project).map(Unit::name)).collect()
+        own.chain(self.left.iter().filter(|u| u.folder == chat.place()).map(Unit::name)).collect()
     }
 
     pub fn new(window: &mut Window, cx: &mut Context<Luma>) -> Self {
@@ -235,7 +235,7 @@ impl Luma {
         self.read_crew(cx);
         self.agent_beat(cx);
         // Their times go on, also while nothing is said.
-        if self.faced().is_some_and(|c| self.parts.helpers.left.iter().any(|u| u.folder == c.known.project) || self.parts.helpers.teams.get(&c.known.id).is_some_and(|t| !t.commands.is_empty() || !t.helpers.is_empty())) {
+        if self.faced().is_some_and(|c| self.parts.helpers.left.iter().any(|u| u.folder == c.known.place()) || self.parts.helpers.teams.get(&c.known.id).is_some_and(|t| !t.commands.is_empty() || !t.helpers.is_empty())) {
             cx.notify();
         }
     }
@@ -459,7 +459,7 @@ impl Luma {
 
     /// Reads what was left running in the folders of the open chats.
     fn list_left(&mut self, cx: &mut Context<Self>) {
-        let Some(folder) = self.faced().map(|c| c.known.project.clone()) else { return };
+        let Some(folder) = self.faced().map(|c| c.known.place().to_string()) else { return };
         if !self.state.snapshot.omp.version.as_deref().is_some_and(told::lists) {
             return;
         }
@@ -482,7 +482,7 @@ impl Luma {
         cx.spawn(async move |this, cx| {
             let all = all.await.ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
             let _ = this.update(cx, |this, cx| {
-                let folders: Vec<_> = this.chats.iter().map(|c| c.known.project.clone()).collect();
+                let folders: Vec<_> = this.chats.iter().map(|c| c.known.place().to_string()).collect();
                 let helpers = &mut this.parts.helpers;
                 (helpers.reading, helpers.read) = (false, Some(Instant::now()));
                 // If OMP had no time to answer, what is known still counts.
@@ -601,7 +601,7 @@ impl Luma {
 
     /// As with a message to the chat itself: OMP would open what stands behind an @.
     fn give_helper(&mut self, chat: &str, id: &str, text: String) {
-        let Some(folder) = self.chats.iter().find(|c| c.known.id == chat).map(|c| c.known.project.clone()) else { return };
+        let Some(folder) = self.chats.iter().find(|c| c.known.id == chat).map(|c| c.known.place().to_string()) else { return };
         self.parts.helpers.told.insert((chat.into(), id.into()), (text.clone(), Instant::now()));
         let text = recipes::safe("", &text, "", &text, Path::new(&folder));
         self.to_omp(chat, &json!({ "id": format!("helpers:tell:{id}"), "type": "steer_subagent", "subagentId": id, "message": text }));

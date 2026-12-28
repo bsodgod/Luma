@@ -50,18 +50,18 @@ impl Luma {
         let last = Self::ran_place(chat);
         for (at, told) in messages.iter_mut().enumerate() {
             let here = last == Some(at);
-            told.ran = self.ran_card(self.ran_line(chat, at, here), Some(chat.known.project.as_str()).filter(|_| here));
+            told.ran = self.ran_card(self.ran_line(chat, at, here), Some(chat.known.place()).filter(|_| here));
         }
     }
 
     pub fn ran_told_swarm(&self, s: &Squad) -> Option<Value> {
-        self.ran_swarm_line(s).and_then(|line| self.ran_card(Some(line), Some(&s.project)))
+        self.ran_swarm_line(s).and_then(|line| self.ran_card(Some(line), Some(s.place())))
     }
 
     pub(super) fn ran_from_phone(&mut self, what: &str, with: &Value, back: Back, _: &mut Window, cx: &mut Context<Self>) {
         let word = |key: &str| with[key].as_str().unwrap_or_default();
-        let of_chat = self.chats.iter().find(|c| c.known.id == word("chat")).filter(|c| Self::ran_place(c).is_some()).map(|c| c.known.project.clone());
-        let of_swarm = || self.board.find(word("swarm")).filter(|s| self.ran_swarm_line(s).is_some()).map(|s| s.project.clone());
+        let of_chat = self.chats.iter().find(|c| c.known.id == word("chat")).filter(|c| Self::ran_place(c).is_some()).map(|c| c.known.place().to_string());
+        let of_swarm = || self.board.find(word("swarm")).filter(|s| self.ran_swarm_line(s).is_some()).map(|s| s.place().to_string());
         let Some(folder) = of_chat.or_else(of_swarm) else { return back.no("There is nothing to try here any more.") };
         if !self.phone_gives_all() {
             return back.no(NOT_ALL);

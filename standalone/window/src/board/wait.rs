@@ -51,7 +51,7 @@ pub const FEATURE: Feature = Feature {
 /// How much of each plan a swarm leaves alone, in percent.
 const KEEP: [(u8, &str); 4] = [(0, "Nothing"), (10, "10 %"), (20, "20 %"), (40, "40 %")];
 /// A window of a plan that is this full counts as used up.
-const FULL: f32 = 99.;
+pub const FULL: f32 = 99.;
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -269,7 +269,7 @@ impl Board {
 
     /// Whether another swarm is at work in the folder of this one.
     fn beside(&self, s: &Squad) -> bool {
-        self.all.iter().any(|o| o.id != s.id && o.at_work() && crate::undo::overlap(&o.project, &s.project))
+        self.all.iter().any(|o| o.id != s.id && o.at_work() && crate::undo::overlap(o.place(), s.place()))
     }
 }
 
@@ -353,7 +353,7 @@ impl Luma {
         let p = s.pause.as_ref().filter(|_| s.phase == Phase::Paused)?;
         let stop = Way::new("stop", "End it", false);
         let mut go = Way::new("go", "Go on", true);
-        let note = if !folders::there(&s.project) {
+        let note = if !folders::there(s.place()) {
             go.off = true;
             "Its folder is gone."
         } else if self.board.beside(s) {
@@ -410,7 +410,7 @@ impl Luma {
     pub fn go_way(&mut self, id: &str, what: &str, window: &mut Window, cx: &mut Context<Self>) -> Result<(), String> {
         let ways = self.ready_ways();
         let s = self.board.all.iter_mut().find(|s| s.id == id).ok_or("This swarm is no longer in the list.")?;
-        if matches!(what, "go" | "other") && !folders::there(&s.project) {
+        if matches!(what, "go" | "other") && !folders::there(s.place()) {
             return Err("Its folder is gone.".into());
         }
         match (what, s.phase) {
@@ -487,10 +487,11 @@ impl Luma {
         }
         let ways = self.ready_ways();
         let s = self.board.all.iter_mut().find(|s| s.id == id).ok_or("This swarm is no longer in the list.")?;
-        if !folders::there(&s.project) {
+        if !folders::there(s.place()) {
             return Err("Its folder is gone.".into());
         }
         let picked = what == "again" && with.is_some();
+        let model = with.clone().filter(|_| what == "again").unwrap_or_else(|| s.member(who).map(|m| m.model.clone()).unwrap_or_default());
         let done = match what {
             "again" => s.again(who, with, &ways),
             "leave" => s.settle(who, None),
@@ -502,6 +503,9 @@ impl Luma {
         };
         if !done {
             return Err(LATE.into());
+        }
+        if what == "again" {
+            self.spent_forget(&model);
         }
         if picked {
             self.jobs_picked(id);
@@ -567,7 +571,7 @@ impl Luma {
                 }
             }
             let Some(p) = &s.pause else { continue };
-            if p.next.is_some_and(|at| at <= now) && !folders::awaited(&s.project) && folders::there(&s.project) {
+            if p.next.is_some_and(|at| at <= now) && !folders::awaited(s.place()) && folders::there(s.place()) {
                 s.resume_by_itself();
                 due.push(id);
             }
@@ -713,7 +717,7 @@ impl Luma {
             this.open_work(&open, window, cx);
         };
         let see = show.clone();
-        let (elsewhere, gone, beside) = (Some(&s.project) != here, !folders::there(&s.project), self.board.beside(s));
+        let (elsewhere, gone, beside) = (Some(&s.project) != here, !folders::there(s.place()), self.board.beside(s));
         let text = match () {
             _ if gone => format!("Interrupted, and its folder {} is gone.", folder(&s.project)),
             _ if elsewhere => format!("In the folder {}. {}", folder(&s.project), bar.text),

@@ -87,7 +87,8 @@ impl Ran {
     }
 
     fn command(&self, folder: &str) -> Option<&str> {
-        self.notes.now.folders.get(&key(folder)).map(String::as_str)
+        // A copy is tried with the command of its original.
+        self.notes.now.folders.get(&key(&crate::apart::original(&hub::home(), folder))).map(String::as_str)
     }
 
     /// The folder lies elsewhere now. A command that was set for the new place stays.
@@ -212,7 +213,7 @@ impl Luma {
         let at = ends(&mut c.messages, &raw["toolCallId"], &raw["toolName"], raw["isError"] == true, result);
         // One that began when no answer ran is not in the chat.
         let step = at.map_or_else(|| told::Step { did: Did::Unsure, ..Default::default() }, |(at, i)| c.messages[at].tools[i].step.clone());
-        let (folder, swarm) = (c.known.project.clone(), place(&c.known.swarm).map(|(id, _)| id.to_string()));
+        let (folder, swarm) = (c.known.place().to_string(), place(&c.known.swarm).map(|(id, _)| id.to_string()));
         let ran = &mut self.parts.ran;
         if step.did != Did::Look {
             ran.stale(&folder);
@@ -295,7 +296,7 @@ impl Luma {
     fn ran_says(chat: &Chat, at: usize, tried: bool, claims: bool) -> Option<Line> {
         let all = chat.answered(at).filter(|all| all.iter().any(Message::touched))?;
         let (m, whose) = (all.last()?, Self::ran_whose(chat));
-        let tally = Self::ran_tally(all, &chat.known.project);
+        let tally = Self::ran_tally(all, chat.known.place());
         // Its last words are often about what it saved in the Vault. What it says of its work comes before them.
         let from = m.tools.iter().rfind(|t| t.step.did != Did::Look).map_or(0, |t| t.step.said);
         let reply = m.reply.get(from..).filter(|_| claims && m.end == End::Done && m.refused.is_none());
@@ -306,7 +307,7 @@ impl Luma {
     /// files that are different by now.
     fn ran_place(chat: &Chat) -> Option<usize> {
         let code = |m: &Message| {
-            let wrote = m.tools.iter().any(|t| matches!(&t.step.did, Did::Wrote(paths) if paths.iter().filter_map(|p| changed::inside(&chat.known.project, p)).any(|p| line::code(&p))));
+            let wrote = m.tools.iter().any(|t| matches!(&t.step.did, Did::Wrote(paths) if paths.iter().filter_map(|p| changed::inside(chat.known.place(), p)).any(|p| line::code(&p))));
             wrote || m.made().is_some_and(|files| files.iter().any(|c| line::code(&c.path)))
         };
         // The agents of a swarm work in one folder, so it is tried on the swarm's page.
@@ -316,7 +317,7 @@ impl Luma {
 
     /// What stands under an answer of a chat, if there is anything to say.
     fn ran_line(&self, chat: &Chat, at: usize, last: bool) -> Option<Line> {
-        Self::ran_says(chat, at, last && self.parts.ran.tried(&chat.known.project).is_some_and(Try::counts), true)
+        Self::ran_says(chat, at, last && self.parts.ran.tried(chat.known.place()).is_some_and(Try::counts), true)
     }
 
     /// The heights of answers are other ones now.
@@ -332,7 +333,7 @@ impl Luma {
     fn ran_swarm_line(&self, s: &Squad) -> Option<Line> {
         let tally = self.parts.ran.notes.now.swarms.get(&s.id).filter(|t| t.changed && !s.active())?;
         let reply = (s.phase == Phase::Done).then_some(s.lead.reply.as_str());
-        told::line(tally, reply, None, Whose::Swarm, self.parts.ran.tried(&s.project).is_some_and(Try::counts))
+        told::line(tally, reply, None, Whose::Swarm, self.parts.ran.tried(s.place()).is_some_and(Try::counts))
     }
 
     /// Why nothing can be tried in this folder right now.
@@ -350,9 +351,9 @@ impl Luma {
         let swarm = self.board.shown.as_deref().filter(|_| self.page == Page::Swarm).and_then(|id| self.board.find(id));
         let chat = self.chat().filter(|_| self.page == Page::Chat || self.beside());
         let shown = match (swarm, chat) {
-            (Some(s), _) => Some((self.ran_swarm_line(s).map(|_| s.project.clone()), "There is no finished work of this swarm to try.")),
+            (Some(s), _) => Some((self.ran_swarm_line(s).map(|_| s.place().to_string()), "There is no finished work of this swarm to try.")),
             (_, Some(c)) if Self::ran_whose(c) == Whose::Agent => Some((None, "What an agent did is tried on the page of its swarm.")),
-            (_, chat) => chat.map(|c| (Self::ran_place(c).map(|_| c.known.project.clone()), "No answer in this chat changed files.")),
+            (_, chat) => chat.map(|c| (Self::ran_place(c).map(|_| c.known.place().to_string()), "No answer in this chat changed files.")),
         };
         match shown {
             Some((Some(folder), _)) => self.ran_press(&folder, window, cx),

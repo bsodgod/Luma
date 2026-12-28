@@ -7,6 +7,7 @@
 pub mod told;
 mod view;
 
+use crate::apart::{self, State as Copied};
 use crate::board::place;
 use crate::chat::changes::{Open, summary};
 use crate::chat::start::Start;
@@ -46,6 +47,8 @@ pub const FEATURE: Feature = Feature {
 const SAVE: Duration = Duration::from_secs(10);
 const LOST: &str = "Luma closed before its copy of the folder was ready, so what was changed then is not listed and cannot be undone.";
 const MISSING: &str = "Luma cannot copy this folder, because the folder or Git is missing on this PC. Changes to files are not listed here and cannot be undone.";
+/// How long a separate copy stays in which nothing was changed.
+const BLANK: u64 = 60 * 60_000;
 /// How long to wait before a folder that could not be looked at is tried again.
 const AGAIN: Duration = Duration::from_secs(60);
 /// How often old copies are cleaned up while the window stays open.
@@ -319,6 +322,7 @@ fn job<T: Send + 'static>(folder: &str, cx: &mut Context<Luma>, job: impl FnOnce
 impl Luma {
     fn start_changed(&mut self, _: &mut Window, cx: &mut Context<Self>) {
         self.weigh_copies(false, cx);
+        cx.background_spawn(async { apart::sweep(&hub::home()) }).detach();
         let known: Vec<String> = self.parts.changed.notes.now.keys().cloned().collect();
         for id in known {
             self.take_up(&id, cx);
@@ -393,11 +397,14 @@ impl Luma {
         });
     }
 
-    fn beat_changed(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+    fn beat_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let all: Vec<String> = self.board.all.iter().map(|s| s.id.clone()).collect();
         for id in &all {
             self.look_at_round(id, cx);
         }
+        self.end_empty(window, cx);
+        // What waits in a separate copy never gets too old.
+        let waits: Vec<String> = self.board.all.iter().filter(|s| s.in_copy()).map(|s| s.id.clone()).collect();
         let c = &mut self.parts.changed;
         // Without its swarm nobody can come back to it, so its copies go too. One that could not be read is not gone.
         let gone: Vec<String> = c.notes.now.keys().filter(|id| !all.contains(id) && !undo::listed(&hub::home(), id)).cloned().collect();
@@ -406,7 +413,7 @@ impl Luma {
             c.notes.now.remove(id);
             c.fresh = true;
         }
-        c.works.values_mut().for_each(|w| w.expire(now() / 1000));
+        c.works.iter_mut().filter(|(id, _)| !waits.contains(id)).for_each(|(_, w)| w.expire(now() / 1000));
         let works = c.works.values().any(|w| matches!(w.round, Round::Open(_)));
         if c.fresh || works && c.saved.elapsed() > SAVE {
             c.save();
@@ -472,7 +479,9 @@ impl Luma {
     /// Begins or ends a swarm's round if it is time to.
     fn look_at_round(&mut self, id: &str, cx: &mut Context<Self>) {
         let Some(s) = self.board.find(id) else { return };
-        let (works, writes, folder) = (self.swarm_works(s), writes(s), s.project.clone());
+        // Nobody works before the copy is there that it works in.
+        let due = s.apart.as_ref().is_some_and(|a| a.state == Copied::Due);
+        let (works, writes, folder) = (self.swarm_works(s) && !due, writes(s), s.place().to_string());
         let c = &mut self.parts.changed;
         let work = c.works.get(id);
         match work.map_or(&Round::Rest, |w| &w.round) {
@@ -550,6 +559,7 @@ impl Luma {
         let work = c.works.entry(id.into()).or_default();
         work.round = Round::Closing;
         work.began.clear();
+        let kept_apart = self.board.find(id).is_some_and(Squad::in_copy);
         let (id, own) = (id.to_string(), id.to_string());
         let compare = move |shelf: &Shelf| {
             let after = shelf.after(&before)?;
@@ -558,6 +568,10 @@ impl Luma {
             let later = shelf.since(&files, seen + 2000);
             let large = before.too_large(&after);
             let mut uncopied = if after.part { BTreeSet::new() } else { shelf.uncopied(&after, &by) };
+            if kept_apart {
+                // All of it was made there. Whole folders are such as installed packages, and nobody misses those.
+                uncopied = shelf.ignored()?.into_iter().filter(|path| !path.ends_with('/')).collect();
+            }
             uncopied.retain(|path| !large.iter().any(|known| known.to_lowercase() == *path));
             let answer = shelf.answer(&own, before.round(), &before, &after, files);
             let mut found = Found::known(shelf, &own);
@@ -612,7 +626,7 @@ impl Luma {
             return;
         }
         let Some(known) = self.chats.iter().map(|c| &c.known).find(|known| known.id == chat) else { return };
-        let (from, member) = (known.project.clone(), place(&known.swarm).map(|(id, who)| (id.to_string(), who)));
+        let (from, member) = (known.place().to_string(), place(&known.swarm).map(|(id, who)| (id.to_string(), who)));
         let c = &mut self.parts.changed;
         if kind == "tool_execution_start" {
             if let Some(work) = member.and_then(|(id, _)| c.works.get_mut(&id))
@@ -693,7 +707,7 @@ impl Luma {
     fn open_changed(&self, id: &str) -> Option<Open> {
         let (s, c) = (self.board.find(id)?, &self.parts.changed);
         let (work, note) = (c.works.get(id)?, c.notes.now.get(id)?);
-        Some(Open::swarm(id, &note.folder, &work.answers, work.files.clone(), note.whose(s, &work.files)))
+        Some(Open::swarm(id, &note.folder, s.in_copy().then(|| s.project.clone()), &work.answers, work.files.clone(), note.whose(s, &work.files)))
     }
 
     /// Files of a swarm were put back, or changed again after that.
@@ -711,19 +725,92 @@ impl Luma {
         cx.notify();
     }
 
+    /// Some of what a swarm did in its copy is in the folder now. `left` is the rest. If there is none, the copy goes.
+    pub fn swarm_brought(&mut self, id: &str, left: Vec<Answer>, window: &mut Window, cx: &mut Context<Self>) {
+        let c = &mut self.parts.changed;
+        let (Some(work), Some(note)) = (c.works.get_mut(id), c.notes.now.get(id)) else { return };
+        work.renew(left);
+        if work.files.is_empty() && !note.more() {
+            self.leave_apart(id, window, cx);
+        }
+        cx.notify();
+    }
+
+    /// The copy of a swarm goes, whatever is in it, and what it did in the folder is listed from now on.
+    fn leave_apart(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(project) = self.board.find(id).filter(|s| s.in_copy()).map(|s| s.project.clone()) else { return };
+        self.end_apart(id, window, cx);
+        let c = &mut self.parts.changed;
+        c.works.remove(id);
+        if c.notes.now.contains_key(id) {
+            c.note(id).settle(project);
+            c.save();
+            self.take_up(id, cx);
+        }
+        cx.notify();
+    }
+
+    /// The copies of swarms that are over and changed nothing in them. They stay for a while, for somebody may try again.
+    fn end_empty(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let c = &self.parts.changed;
+        let empty = |s: &&Squad| {
+            let (work, note) = (c.works.get(&s.id), c.notes.now.get(&s.id));
+            let none = work.is_none_or(|w| matches!(w.round, Round::Rest) && w.stuck.is_none() && w.files.is_empty()) && note.is_none_or(|n| !n.more() && !n.open);
+            s.over() && s.in_copy() && !self.swarm_works(s) && none
+        };
+        let blank: HashSet<String> = self.board.all.iter().filter(empty).map(|s| s.id.clone()).collect();
+        self.board.all.iter_mut().for_each(|s| s.blank = blank.contains(&s.id));
+        let old = |id: &String| self.parts.changed.notes.now.get(id).map_or_else(|| self.board.find(id).map_or(0, |s| s.at), |n| n.seen).saturating_add(BLANK) < now();
+        let all: Vec<String> = blank.into_iter().filter(old).collect();
+        all.iter().for_each(|id| self.leave_apart(id, window, cx));
+    }
+
+    /// Asks before what waits in a copy is lost.
+    fn ask_discard(&mut self, id: &str, cx: &mut Context<Self>) {
+        let count = self.parts.changed.works.get(id).map_or(0, |w| w.files.len());
+        let what = if count == 0 { "The copy is deleted with all that is in it.".into() } else { format!("The changes to {} are deleted with the copy, and nothing brings them back.", crate::chat::changes::files(count)) };
+        let id = id.to_string();
+        self.confirm("Discard the changes?", format!("{what} Your folder stays as it is."), "Discard", move |this, window, cx| {
+            if let Err(why) = this.discard(&id, window, cx) {
+                this.fail(why, window, cx);
+            }
+        }, cx);
+    }
+
+    /// Throws away what waits in a copy.
+    fn discard(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> Result<(), String> {
+        let s = self.board.find(id).filter(|s| s.in_copy()).ok_or("There is nothing left to discard.")?;
+        if !s.over() {
+            return Err("The swarm is not over yet. Stop it first.".into());
+        }
+        if let Some(why) = self.at_work(s.place()) {
+            return Err(why.into());
+        }
+        if self.parts.changed.works.get(id).is_some_and(|w| !matches!(w.round, Round::Rest)) {
+            return Err("Luma still looks at what changed. One moment.".into());
+        }
+        self.changes.close_form();
+        if self.parts.changed.notes.now.contains_key(id) {
+            self.parts.changed.note(id).thrown = true;
+        }
+        self.leave_apart(id, window, cx);
+        Ok(())
+    }
+
     /// Starts a chat that only reads, and asks it what the swarm changed.
     pub fn explain_swarm(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.changes.close_form();
         let Some(s) = self.board.find(id) else { return };
         // A goal that a model refused goes to no other.
-        let (goal, folder) = (if s.lead.refused { String::new() } else { s.goal.clone() }, s.project.clone());
+        let (goal, folder, copy) = (if s.lead.refused { String::new() } else { s.goal.clone() }, s.project.clone(), s.place().to_string());
+        let apart = if s.in_copy() { format!("\n\nThese changes are not in the folder yet. They wait in a copy of it: {copy}") } else { String::new() };
         // A plan of the same maker goes before a key. Without the lead's model it is the one new chats start with.
         let snapshot = &self.state.snapshot;
         let model = Some(snapshot.on_plan(&s.lead.model)).filter(|model| snapshot.choices().contains(model));
         let Some(work) = self.parts.changed.works.get_mut(id).filter(|w| !w.files.is_empty() && !w.asking) else { return };
         work.asking = true;
         let files = work.files.clone();
-        let text = cx.background_spawn(undo::with(&folder, move |shelf| Ok(told::ask_why(&goal, &files, &lines(shelf, &files)))));
+        let text = cx.background_spawn(undo::with(&copy, move |shelf| Ok(told::ask_why(&goal, &files, &lines(shelf, &files)) + &apart)));
         let id = id.to_string();
         cx.spawn_in(window, async move |this, cx| {
             let text = text.await;

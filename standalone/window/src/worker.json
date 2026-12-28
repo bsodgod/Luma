@@ -1,5 +1,5 @@
 [
-  ["import { fileURLToPath, pathToFileURL } from \"node:url\";", "import { fileURLToPath, pathToFileURL } from \"node:url\";\nimport { chainOf, given, keep, reason, redact, refusal, taken, tidy } from \"./worker.mjs\";"],
+  ["import { fileURLToPath, pathToFileURL } from \"node:url\";", "import { fileURLToPath, pathToFileURL } from \"node:url\";\nimport { chainOf, given, heard, keep, reason, redact, refusal, taken, tidy } from \"./worker.mjs\";"],
   ["a[\"permission-mode\"] || (PERMISSION_MODES", "a.profile || (PERMISSION_MODES"],
   ["    const args = [\"-p\", \"--mode\", \"json\", \"--cwd\", ctx.cwd];", "    const own = given(ctx.permissionMode, ctx.prompt);\n    if (!own)\n        return fail(\"other\", \"Luma did not say what this agent may do. Start it from Luma's window.\");\n\n    const args = [\"-p\", \"--mode\", \"json\", \"--cwd\", ctx.cwd, ...own.args];"],
   ["{ ...process.env, NO_COLOR: \"1\", LUMA_WORKER: \"1\" }", "{ ...process.env, NO_COLOR: \"1\", LUMA_WORKER: \"1\", ...own.env }"],
@@ -21,5 +21,8 @@
   ["const promptPreview = prompt;", "const promptPreview = redact(prompt);"],
   ["promptPreview: clipText(prompt.replace(", "promptPreview: clipText(promptPreview.replace("],
   ["prompt: prompt.slice(0, 4000),", "prompt: promptPreview.slice(0, 4000),"],
-  ["{ forcedProvider: !!a.provider }", "{ forcedProvider: true }"]
+  ["{ forcedProvider: !!a.provider }", "{ forcedProvider: true }"],
+  ["            tracker.start();", "            tracker.start(), chain.skipped && (tracker.set({ fallbackUsed: true }), tracker.step(\"status\", chain.skipped.why));"],
+  ["        const res = await runOmpCli(c, ctx);", "        const res = await runOmpCli(c, ctx);\n        const spent = !res.ok && res.errorKind !== \"timeout\" && res.errorKind !== \"refused\" && classifyFailure(`${res.errorMsg}`, 1).code === \"tokens_exhausted\";\n        if (res.ok || spent)\n            heard(c, spent, `${res.errorMsg}`);"],
+  ["const fellBack = used && attempts.length ? attempts[0].c.provider : null;", "const fellBack = used && chain.skipped && used.model !== chain.skipped.model ? chain.skipped.provider : used && attempts.length ? attempts[0].c.provider : null;"]
 ]

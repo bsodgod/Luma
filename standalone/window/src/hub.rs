@@ -293,6 +293,7 @@ fn stage(core: &Path) -> std::io::Result<PathBuf> {
     // First, so that the backend never runs with the original in its place.
     put(&own.join("mcp-app/dist/omp-bridge.mjs"), include_bytes!("omp-bridge.mjs"))?;
     put(&own.join("mcp-app/dist/secrets.mjs"), include_bytes!("secrets.mjs"))?;
+    put(&own.join("mcp-app/dist/vaultkit.mjs"), include_bytes!("vaultkit.mjs"))?;
     put(&own.join(WORKER).with_file_name("worker.mjs"), include_bytes!("worker.mjs"))?;
     for (from, to) in BACKEND {
         let script = std::fs::read(core.join(from))?;

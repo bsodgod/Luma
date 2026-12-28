@@ -5,6 +5,7 @@ pub mod plan;
 mod told;
 pub mod wait;
 
+use crate::apart::{Apart, State as Copied};
 use crate::chat::{Chat, Say};
 use crate::features::{ALL, Event};
 use crate::history::ago;
@@ -61,6 +62,8 @@ pub struct Board {
     lent: HashMap<String, Vec<String>>,
     /// The swarms whose folder did not answer when they would have gone on. They do once it is there.
     away: Vec<String>,
+    /// The swarms whose copy of the folder is being made.
+    making: Vec<String>,
     /// How many earlier swarms the list shows.
     most: usize,
     pub wait: wait::Wait,
@@ -144,7 +147,7 @@ impl Board {
         all.iter_mut().for_each(|s| s.pause(Why::Closed));
         let wait = wait::Wait::new(&all, window, cx);
         all.sort_by_key(|s| std::cmp::Reverse(s.at));
-        Self { all, shown: None, goal, size: 8, lead: String::new(), mode: Mode::Ask, from: None, judged: vec![], with: vec![], lending: vec![], lent: HashMap::new(), away: vec![], most: MOST, wait, plan: plan::Plan::new(window, cx), _typing }
+        Self { all, shown: None, goal, size: 8, lead: String::new(), mode: Mode::Ask, from: None, judged: vec![], with: vec![], lending: vec![], lent: HashMap::new(), away: vec![], making: vec![], most: MOST, wait, plan: plan::Plan::new(window, cx), _typing }
     }
 
     pub fn find(&self, id: &str) -> Option<&Squad> {
@@ -158,13 +161,18 @@ impl Board {
 
     /// Whether a swarm waits for its folder.
     pub fn waits_for_folder(&self, s: &Squad) -> bool {
-        s.active() && self.away.contains(&s.id) && !crate::folders::there(&s.project)
+        s.active() && self.away.contains(&s.id) && !crate::folders::there(s.place())
     }
 
     /// The swarms that waited for their folder, now that it is there.
     pub fn folder_back(&self) -> Vec<String> {
-        let there = |s: &Squad| s.active() && !crate::folders::awaited(&s.project) && crate::folders::there(&s.project);
+        let there = |s: &Squad| s.active() && !crate::folders::awaited(s.place()) && crate::folders::there(s.place());
         self.away.iter().filter(|id| self.find(id).is_some_and(there)).cloned().collect()
+    }
+
+    /// What is still done before it can go on.
+    fn readying(&self, s: &Squad) -> Option<&'static str> {
+        if self.making.contains(&s.id) { Some(COPYING) } else { self.lending.contains(&s.id).then_some(READYING) }
     }
 
     pub fn busy(&self) -> bool {
@@ -173,7 +181,7 @@ impl Board {
 
     /// Whether a swarm works in this folder, above it or below it.
     pub fn at_work(&self, folder: &str) -> bool {
-        self.all.iter().any(|s| s.at_work() && crate::undo::overlap(&s.project, folder))
+        self.all.iter().any(|s| s.at_work() && crate::undo::overlap(s.place(), folder))
     }
 
     /// How many models of this project's swarms are answering.
@@ -186,6 +194,7 @@ fn phase(s: &Squad) -> String {
     match s.phase {
         Phase::Planning if s.plans_again() => "The lead is planning again".into(),
         Phase::Planning => "The lead is planning".into(),
+        Phase::Working if s.alone.is_some() => "Working".into(),
         Phase::Working => format!("{} of {} agents finished", s.agents.iter().filter(|a| !matches!(a.state, State::Waiting | State::Running)).count(), s.agents.len()),
         Phase::Finishing => "The lead is joining the parts".into(),
         Phase::Paused if s.shows_plan() => format!("Plan ready, {}", plan::agents(s.agents.len())),
@@ -209,6 +218,9 @@ const BESIDE: &str = "Another swarm is at work in this folder now. Both would ch
 /// Under the state of a swarm.
 const AWAY: &str = "The folder is gone or does not answer. The swarm goes on once it is there again.";
 const READYING: &str = "Getting the skill ready…";
+const COPYING: &str = "Copying the folder…";
+/// Under the form, for a swarm that will work in a copy.
+const APART: &str = "The agents change a copy of this folder. When they are done you look at the changes, and apply or discard them. What Git ignores is not in the copy, such as installed packages.";
 
 /// A title that fits on a button.
 fn cut(title: &str) -> String {
@@ -364,6 +376,26 @@ impl Luma {
         Ok(id)
     }
 
+    /// Starts a single agent that works in a copy of the folder. It has no lead, so nobody but it uses tokens.
+    pub fn start_alone(&mut self, project: String, title: &str, task: String, route: &str, effort: String, mode: Mode, window: &mut Window, cx: &mut Context<Self>) -> Result<(), String> {
+        let ways = self.ready_ways();
+        let of = |id: &str| ways.iter().find(|w| w.id == id).cloned();
+        let way = if route == "auto" { of("coding").or_else(|| self.lead_way(&ways)) } else { of(route) }.ok_or_else(|| self.no_lead().to_string())?;
+        let id = self.add_squad(project, task.clone(), vec![], mode, 1, false, way.clone(), None)?;
+        let Some(s) = self.board.all.iter_mut().find(|s| s.id == id) else { return Ok(()) };
+        let title: String = first_line(if title.is_empty() { &task } else { title }).chars().take(60).collect();
+        s.agents = vec![Member { title, route: way.id, task, model: way.model, ..Default::default() }];
+        (s.phase, s.lead.state, s.alone) = (Phase::Working, State::Done, Some(effort));
+        self.put_apart(&id);
+        (self.board.from, self.board.shown) = (None, Some(id.clone()));
+        self.swarm.view = View::Board;
+        self.keep_squad(&id, window, cx);
+        self.go_on(&id, window, cx);
+        self.mix_squads();
+        cx.notify();
+        Ok(())
+    }
+
     fn start_squad(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let empty = self.board.goal.read(cx).value().trim().is_empty() && self.continued().is_none();
         let ask = self.key_instead(None, self.board.plan.first(self.board.size)).filter(|_| !empty && self.project().is_some());
@@ -390,6 +422,9 @@ impl Luma {
             Ok(id) => id,
             Err(why) => return self.fail(why, window, cx),
         };
+        if self.board.plan.apart() {
+            self.put_apart(&id);
+        }
         (self.board.from, self.board.shown) = (None, Some(id.clone()));
         self.board.with.clear();
         self.board.goal.update(cx, |goal, cx| goal.set_value("", window, cx));
@@ -535,6 +570,12 @@ impl Luma {
             self.mix_squads();
             return cx.notify();
         }
+        if s.active() && s.apart.as_ref().is_some_and(|a| a.state == Copied::Due) {
+            self.make_apart(id, window, cx);
+            self.keep_squad(id, window, cx);
+            self.mix_squads();
+            return cx.notify();
+        }
         let there = self.skills_there(&s.with, s.at);
         let step = lend(s, &there, self.skills_known(), &self.board.lending, &self.board.lent);
         if step != Lend::Nothing {
@@ -547,18 +588,19 @@ impl Luma {
             self.mix_squads();
             return cx.notify();
         }
-        let (waited, kept) = (s.phase == Phase::Paused, self.kept_models(s));
+        let (waited, kept, spent) = (s.phase == Phase::Paused, self.kept_models(s), crate::spent::of_ways(&ways));
         if let Some(s) = self.board.all.iter_mut().find(|s| s.id == id) {
             s.spare(kept);
             s.usable = there;
             s.forget_back(now());
+            s.knows_spent(&spent, &ways);
         }
         self.board.away.retain(|a| a != id);
         'sending: loop {
             let room = self.watch_room(id);
             let Some(s) = self.board.all.iter_mut().find(|s| s.id == id) else { return };
             // To send into a folder that does not answer would look like a failure of the agents.
-            if s.active() && (crate::folders::awaited(&s.project) || !crate::folders::there(&s.project)) {
+            if s.active() && (crate::folders::awaited(s.place()) || !crate::folders::there(s.place())) {
                 self.board.away.push(id.into());
                 break;
             }
@@ -569,7 +611,7 @@ impl Luma {
             let mut jobs = jobs.into_iter();
             while let Some(job) = jobs.next() {
                 let Some(s) = self.board.all.iter_mut().find(|s| s.id == id) else { return };
-                let (project, notes) = (s.project.clone(), s.notes_on && job.who > 0);
+                let (project, apart, notes) = (s.project.clone(), s.apart.clone(), s.notes_on && job.who > 0);
                 let Some(m) = s.member_mut(job.who) else { continue };
                 let begun = !m.chat.is_empty();
                 if !begun {
@@ -582,13 +624,14 @@ impl Luma {
                 // It may have ended an earlier round. Until this one ends too, its program is needed.
                 m.ended = 0;
                 let (model, route) = (m.model.clone(), m.route.clone());
-                let known = Known { id: m.chat.clone(), title: m.title.clone(), project, model: model.clone(), mode: job.mode, swarm: format!("{id}/{}", job.who), notes, ..Default::default() };
+                let known = Known { id: m.chat.clone(), title: m.title.clone(), project, model: model.clone(), mode: job.mode, swarm: format!("{id}/{}", job.who), notes, apart, ..Default::default() };
                 let chat = known.id.clone();
                 self.keep_member(known, begun);
                 if let Some(chat) = self.chat_mut(&chat) {
                     chat.set_mode(job.mode);
                 }
-                let effort = match ways.iter().find(|w| w.id == route).map_or("", |w| w.effort.as_str()) {
+                let alone = self.board.find(id).and_then(|s| s.alone.clone());
+                let effort = match alone.as_deref().unwrap_or(ways.iter().find(|w| w.id == route).map_or("", |w| w.effort.as_str())) {
                     "fast" | "low" => "low",
                     "deep" | "high" => "high",
                     _ => "medium",
@@ -598,7 +641,7 @@ impl Luma {
                 if let Err(why) = self.jobs_let(id, &model).and_then(|()| self.tell(&chat, &model, Say { text, about: job.about.clone(), effort: Some(effort), pictures: vec![] }, window, cx))
                     && let Some(s) = self.board.all.iter_mut().find(|s| s.id == id)
                 {
-                    if !crate::folders::there(&s.project) {
+                    if !crate::folders::there(s.place()) {
                         std::iter::once(job).chain(jobs).for_each(|job| s.not_sent(job.who, &job.prompt));
                         self.board.away.push(id.into());
                         break 'sending;
@@ -627,16 +670,17 @@ impl Luma {
         }
         if s.over() {
             let goal: String = first_line(&s.goal).chars().take(80).collect();
+            let alone = s.alone.is_some();
             match s.phase {
                 Phase::Done => {
                     if !self.ends_later(id) {
                         self.tell_windows(id, &goal, News::Done, window.is_window_active(), cx);
                     }
-                    self.say(format!("The swarm finished: {goal}"), window, cx);
+                    self.say(format!("The {} finished: {goal}", if alone { "agent" } else { "swarm" }), window, cx);
                 }
                 Phase::Failed if !s.stopped() => {
                     self.tell_windows(id, &goal, News::Failed, window.is_window_active(), cx);
-                    self.fail(format!("The swarm failed: {goal}"), window, cx);
+                    self.fail(format!("The {} failed: {goal}", if alone { "agent" } else { "swarm" }), window, cx);
                 }
                 _ => {}
             }
@@ -681,6 +725,56 @@ impl Luma {
         .detach();
     }
 
+    /// Has a swarm that was just added work in a copy of its folder. One that only reads needs none.
+    fn put_apart(&mut self, id: &str) {
+        if let Some(s) = self.board.all.iter_mut().find(|s| s.id == id && s.mode != Mode::Read) {
+            s.apart = Some(Apart::due(id, &s.project));
+        }
+    }
+
+    /// Makes the copy in which a swarm works, and has it go on after that.
+    fn make_apart(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((project, place)) = self.board.find(id).and_then(|s| Some((s.project.clone(), s.apart.as_ref()?.place.clone()))) else { return };
+        if self.board.making.iter().any(|m| m == id) {
+            return;
+        }
+        self.board.making.push(id.into());
+        let (id, own) = (id.to_string(), project.clone());
+        let made = cx.background_spawn(crate::undo::with(&project, move |shelf| crate::apart::make(shelf, &own, Path::new(&place))));
+        cx.spawn_in(window, async move |this, cx| {
+            let made = made.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.board.making.retain(|m| *m != id);
+                let Some(s) = this.board.all.iter_mut().find(|s| s.id == id) else { return };
+                let Some(apart) = &mut s.apart else { return };
+                match made {
+                    Ok(lacks) => (apart.state, apart.lacks) = (Copied::There, lacks),
+                    Err(why) => s.fail(crate::apart::unmade(&why)),
+                }
+                this.go_on(&id, window, cx);
+            });
+        })
+        .detach();
+    }
+
+    /// Nothing waits in the copy of a swarm any more. From now on its members work in the folder itself, and the copy is
+    /// deleted once their programs let go of it.
+    pub fn end_apart(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(apart) = self.board.all.iter_mut().find(|s| s.id == id).and_then(|s| s.apart.as_mut()) else { return };
+        crate::apart::over(&apart.place);
+        apart.state = Copied::Over;
+        let apart = apart.clone();
+        let own = |k: &Known| place(&k.swarm).is_some_and(|(of, _)| of == id);
+        for chat in self.chats.iter_mut().filter(|c| own(&c.known)) {
+            chat.known.apart = Some(apart.clone());
+            chat.rest();
+        }
+        self.saved.chats.iter_mut().filter(|k| own(k)).for_each(|k| k.apart = Some(apart.clone()));
+        self.save(window, cx);
+        self.keep_squad(id, window, cx);
+        cx.background_spawn(async { crate::apart::sweep(&hub::home()) }).detach();
+    }
+
     pub fn keep_squad(&self, id: &str, window: &mut Window, cx: &mut App) {
         let Some(s) = self.board.find(id) else { return };
         let kept = std::fs::create_dir_all(shelf()).and_then(|()| hub::put(&shelf().join(format!("{id}.json")), &serde_json::to_vec_pretty(s)?));
@@ -694,6 +788,9 @@ impl Luma {
         let mut moved = vec![];
         for s in self.board.all.iter_mut().filter(|s| s.project == from) {
             s.project = to.into();
+            if let Some(apart) = &s.apart {
+                crate::apart::moved(&apart.place, to);
+            }
             moved.push(s.id.clone());
         }
         moved.iter().for_each(|id| self.keep_squad(id, window, cx));
@@ -810,12 +907,17 @@ impl Luma {
         before - self.board.all.len()
     }
 
-    /// Takes away those of them that ended.
+    /// Takes away those of them that ended. One whose changes wait in a copy stays, for they are nowhere else.
     fn drop_squads(&mut self, these: impl Fn(&Squad) -> bool) {
         self.board.all.retain(|s| {
-            let keep = !s.over() || !these(s);
+            let keep = !s.over() || s.kept_apart() || !these(s);
             if !keep {
                 let _ = std::fs::remove_file(shelf().join(format!("{}.json", s.id)));
+                let _ = std::fs::remove_file(hub::package().join(format!("apart-{}.md", s.id)));
+                if let Some(apart) = s.apart.as_ref().filter(|a| a.there()) {
+                    crate::apart::over(&apart.place);
+                    std::thread::spawn(|| crate::apart::sweep(&hub::home()));
+                }
             }
             keep
         });
@@ -851,7 +953,7 @@ impl Luma {
 
     /// A member the way the page shows runs.
     fn member_run(&self, s: &Squad, who: usize) -> Option<Run> {
-        let m = s.member(who)?;
+        let m = s.member(who).filter(|_| who > 0 || s.alone.is_none())?;
         let chat = self.chats.iter().find(|c| c.known.id == m.chat && !m.chat.is_empty());
         let live = chat.filter(|c| c.running());
         let out = live.and_then(Chat::outcome).unwrap_or_default();
@@ -938,7 +1040,7 @@ impl Luma {
         let s = self.board.find(squad)?;
         let m = s.member(who).filter(|m| !m.chat.is_empty())?;
         let mode = s.may(who);
-        Some(Known { id: m.chat.clone(), title: m.title.clone(), project: s.project.clone(), model: m.model.clone(), mode, swarm: id.into(), notes: s.notes_on && who > 0, ..Default::default() })
+        Some(Known { id: m.chat.clone(), title: m.title.clone(), project: s.project.clone(), model: m.model.clone(), mode, swarm: id.into(), notes: s.notes_on && who > 0, apart: s.apart.clone(), ..Default::default() })
     }
 
     /// Opens it.
@@ -1066,6 +1168,8 @@ impl Luma {
                 let stop = if s.plans_again() { button("keep-plan", "Keep the old plan").outline() } else { button("stop-swarm", "Stop all").danger() };
                 Some(row().gap_1().child(pause).child(stop.on_click(cx.listener(move |this, _, window, cx| this.stop_squad(&id, window, cx)))).into_any_element())
             }
+            // The changes are listed under what the lead said, which can be long.
+            _ if s.kept_apart() => self.apply_button(s, "bring-top", cx),
             _ if !s.can_follow() => None,
             _ => Some(button("harder", "Swarm it harder").primary().on_click(cx.listener(move |this, _, window, cx| {
                 this.board.from = Some(id.clone());
@@ -1082,9 +1186,9 @@ impl Luma {
             .gap_2()
             .when(s.at_work(), |d| d.child(Spinner::new().small().color(rgb(LIGHT).into())))
             // What it waits for stands right below, with its buttons.
-            .when(s.phase != Phase::Paused, |d| d.child(div().flex_none().font_weight(FontWeight::MEDIUM).child(if self.board.lending.contains(&s.id) { READYING.into() } else { phase(s) })))
+            .when(s.phase != Phase::Paused, |d| d.child(div().flex_none().font_weight(FontWeight::MEDIUM).child(self.board.readying(s).map_or_else(|| phase(s), Into::into))))
             .child(small().min_w_0().truncate().child(format!("{} · {}", s.mode.name(), ago(s.at))))
-            .child(button("open-lead", "Open lead").ghost().on_click(cx.listener(move |this, _, window, cx| this.open_member(&lead, window, cx))))
+            .when(s.alone.is_none(), |d| d.child(button("open-lead", "Open lead").ghost().on_click(cx.listener(move |this, _, window, cx| this.open_member(&lead, window, cx)))))
             .children(self.watch_tell_all(s, cx));
         // One at a time, so that the agents stay in view.
         let asks = self.squad_questions(s);
@@ -1207,9 +1311,10 @@ impl Luma {
             .child(pick("swarm-mode", b.mode.name().into(), modes, b.mode.name(), &view, |this, value| this.board.mode = Mode::ALL.into_iter().find(|m| m.name() == value).unwrap_or_default()))
             .children(picked)
             .children(more)
-            .child(row().flex_grow(1.).justify_end().gap_3().child(self.plan_switch(cx)).child(button("swarm-it", "Swarm it").primary().disabled(!ready).on_click(cx.listener(|this, _, window, cx| this.start_squad(window, cx)))));
+            .child(row().flex_grow(1.).justify_end().gap_3().children((b.mode != Mode::Read).then(|| self.apart_switch(cx))).child(self.plan_switch(cx)).child(button("swarm-it", "Swarm it").primary().disabled(!ready).on_click(cx.listener(|this, _, window, cx| this.start_squad(window, cx)))));
         let form = panel().p_2().child(Textarea::new(&b.goal).appearance(false)).child(tools);
-        let beside = b.mode != Mode::Read && self.saved.project.as_deref().is_some_and(|folder| b.at_work(folder));
+        let apart = b.mode != Mode::Read && b.plan.apart();
+        let beside = b.mode != Mode::Read && !apart && self.saved.project.as_deref().is_some_and(|folder| b.at_work(folder));
         let beside = beside.then(|| small().text_color(rgb(WAIT)).child(BESIDE));
         let continues = from.map(|goal| {
             row()
@@ -1247,6 +1352,7 @@ impl Luma {
             .children(continues)
             .child(form)
             .children(beside)
+            .children(apart.then(|| small().child(APART)))
             .children(lead.is_none().then(|| small().text_color(rgb(WAIT)).child(self.no_lead())))
             .child(small().child(format!("{} Every agent uses its own tokens, so a big swarm spends them fast. {}", b.mode.about(), self.watch_many())))
             .children((!past.is_empty()).then(|| col().pt_2().gap_2().child(div().font_weight(FontWeight::MEDIUM).child("Earlier swarms")).child(panel().children(past)).children(more.map(|more| row().justify_center().child(more)))))

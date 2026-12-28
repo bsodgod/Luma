@@ -275,6 +275,7 @@ pub static ALL: &[&Feature] = &[
     &crate::chat::resume::FEATURE,
     // After `changed`, which knows who wrote what.
     &crate::swarmwatch::FEATURE,
+    &crate::spent::FEATURE,
     &crate::goto::FEATURE,
     &crate::hand::FEATURE,
     // After the lists over the message box, which have their keys before it.
@@ -334,12 +335,14 @@ pub struct Parts {
     pub hop: crate::hop::Hop,
     pub wisp: crate::wisp::Wisp,
     pub update: crate::update::Update,
+    pub spent: crate::spent::Spent,
 }
 
 impl Parts {
     pub fn new(window: &mut Window, cx: &mut Context<Luma>) -> Self {
         Self {
             work: crate::work::Work::new(window, cx),
+            spent: Default::default(),
             refusals: crate::refusals::Refusals::new(window, cx),
             quoting: crate::chat::quote::Quoting::new(window, cx),
             bringin: crate::bringin::Bringin::new(window, cx),
@@ -383,6 +386,7 @@ impl Parts {
 /// Scripts that lie beside `history.mjs`, which loads them.
 pub static FILES: &[(&str, &[u8])] = &[
     ("secrets.mjs", include_bytes!("secrets.mjs")),
+    ("spent.mjs", include_bytes!("spent.mjs")),
     ("folders.mjs", include_bytes!("folders.mjs")),
     ("move.mjs", include_bytes!("move.mjs")),
     ("mend.mjs", include_bytes!("mend.mjs")),

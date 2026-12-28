@@ -1,10 +1,11 @@
 // Which project a folder belongs to, and what goes along when it moves: node --test src/folders.test.mjs
 import assert from "node:assert/strict";
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { folders } from "./folders.mjs";
+import { folders, original } from "./folders.mjs";
 import { say, started, withHistory } from "./history-kit.mjs";
 import { mover } from "./move.mjs";
 import { small } from "./refusals.mjs";
@@ -214,4 +215,13 @@ test("a drive that is away does not hold up anybody, and its folders stay what t
   assert.ok(!f.isAway("X:\\seen"));
   // What it finds on such a drive is noted once, for when that is away again.
   assert.deepEqual([f.projectOf("X:\\seen"), f.projectOf("X:\\seen"), kept], ["x:\\seen", "x:\\seen", [["x:\\seen", "x:\\seen"]]]);
+});
+
+test("a separate copy of a folder is taken for its original", () => {
+  const root = mkdtempSync(join(tmpdir(), "luma-copies-"));
+  try {
+    const own = join(root, "team-1"), copy = join(own, "work");
+    mkdirSync(join(copy, "src"), { recursive: true }); writeFileSync(join(own, "luma-copy.txt"), "X:\\my work");
+    assert.deepEqual([original(copy), original(join(copy, "src")), original(own), original(root)], ["X:\\my work", "X:\\my work\\src", own, root]);
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

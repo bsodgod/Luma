@@ -3,6 +3,7 @@
 
 mod afar;
 mod ahead;
+mod apart;
 mod apikeys;
 mod beside;
 mod board;
@@ -64,6 +65,7 @@ mod settings;
 mod share;
 mod shelf;
 mod skills;
+mod spent;
 mod squad;
 mod steps;
 mod swarm;

@@ -17,6 +17,14 @@ const changedBack = (d, again) => button("quiet", () => sure(again ? "Undo that?
   if (said.left?.length) tell(`Not put back: ${said.left.join("; ")}`, true); else tell(`Put back ${many(said.back, "file")}`);
 }), icon("undo", 16), again ? "Undo that" : "Undo all");
 
+/** What was done in a copy goes into the folder, or is lost. */
+const changedCopy = d => h("div", "quiets",
+  d.n > 0 && button("quiet", () => sure("Apply these changes?", "They go into the folder on your PC. You can undo that. What you changed there at the same place stays, and is named.", "Apply", async () => {
+    const said = await act("changed.bring", { id: d.id, key: d.key });
+    if (said.left?.length) tell(`Not applied: ${said.left.join("; ")}`, true); else tell(`Applied ${many(said.applied, "file")}`);
+  }), icon("check", 16), "Apply all"),
+  button("quiet", () => sure("Discard these changes?", "They are deleted with the copy, and nothing brings them back. The folder stays as it is.", "Discard", () => act("changed.discard", { id: d.id, key: d.key }).then(() => tell("Discarded"))), icon("close", 16), "Discard"));
+
 const changedLines = (d, f) => sheet(changedName(f.path), async body => {
   put(body, none("Loading…"));
   try {
@@ -36,7 +44,7 @@ SCREENS.changed = {
     const gaps = (d.gaps ?? []).map(gap => h("p", "small", gap));
     if (!d.files) return [d.none && none(d.none), gaps];
     return [
-      d.n > 0 && !d.off && h("div", "quiets", changedBack(d, false)),
+      d.copy ? !d.off && changedCopy(d) : d.n > 0 && !d.off && h("div", "quiets", changedBack(d, false)),
       d.files.map(f => line(() => changedLines(d, f), changedName(f.path), [f.path.includes("/") && f.path, f.by].filter(Boolean).join(" · "), { end: h("span", "ends", f.state && h("small", f.state, f.state), signs(f.plus, f.minus)) })),
       d.n > d.files.length && h("p", "small end", `${d.n - d.files.length} more are on the PC.`),
       d.back > 0 && [h("p", "small", `${many(d.back, "file")} put back`), !d.off && h("div", "quiets", changedBack(d, true))],

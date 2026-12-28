@@ -785,3 +785,17 @@ test("the limit of one model is not shown as that of the plan, and an old number
   phone.run(`open("providers")`); phone.tell("page", { accounts: [{ name: "Claude", color: "#112233", kind: "Plan", ready: true }] }); await phone.calm();
   assert.match(phone.run("scroll.textContent"), /50% used/); assert.doesNotMatch(phone.run("scroll.textContent"), /97%/);
 });
+
+test("what a swarm did in a copy is applied or discarded, and undo is not offered", async () => {
+  const phone = await page(), files = [{ path: "a.ts", by: "Parser", state: "new", plus: 1, minus: 0 }], words = () => phone.run("scroll.textContent");
+  phone.run(`home.loaded = true; open("changed", { id: "t1" })`);
+  phone.tell("page", { id: "t1", key: "k", copy: true, n: 1, sum: "1 file", files, gaps: [], back: 0, until: "In a copy." });
+  assert.match(words(), /Apply all.*Discard/); assert.doesNotMatch(words(), /Undo/);
+  phone.pc.said["changed.bring"] = { applied: 0, left: ["a.ts (was changed)"] };
+  await phone.press("Apply all"); await phone.press("Apply");
+  assert.ok(phone.sent.some(([, what]) => what.do === "changed.bring" && what.id === "t1" && what.key === "k"));
+  assert.match(phone.find(".told").map(one => one.textContent).join(), /Not applied: a\.ts/);
+  await phone.press("Discard"); assert.match(phone.find("dialog").at(-1).textContent, /nothing brings them back/);
+  // While somebody works there, neither can be pressed.
+  phone.tell("page", { id: "t1", key: "k", copy: true, n: 1, sum: "1 file", files, gaps: [], back: 0, off: "At work.", until: "In a copy." }); assert.doesNotMatch(words(), /Apply all/);
+});

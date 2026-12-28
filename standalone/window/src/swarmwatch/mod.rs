@@ -399,7 +399,7 @@ impl Luma {
         let s = self.board.all.iter_mut().find(|s| s.id == id).ok_or(GONE)?;
         let hears = who.map(|who| s.hears(who));
         let done = match (who, hears) {
-            (Some(_), Some(Hears::Again)) if !crate::folders::there(&s.project) => return Err("Its folder is gone.".into()),
+            (Some(_), Some(Hears::Again)) if !crate::folders::there(s.place()) => return Err("Its folder is gone.".into()),
             (Some(who), Some(Hears::Again)) => s.start_over(who, text, time),
             (Some(who), _) => s.say(who, text, time, false),
             (None, _) => s.say_to_all(text, time) > 0,
@@ -432,7 +432,7 @@ impl Luma {
         let name = |place: &str| old.iter().find(|c| c.place == place).map(|c| c.name.clone());
         let new: Vec<String> = found.iter().map(|(place, _)| place).filter(|place| name(place).is_none()).cloned().collect();
         let all: Vec<_> = found.into_iter().map(|(place, who)| Clash { name: name(&place).unwrap_or_else(|| place.clone()), place, who }).collect();
-        let (folder, id) = (s.project.clone(), id.to_string());
+        let (folder, id) = (s.place().to_string(), id.to_string());
         if !all.is_empty() {
             self.parts.swarmwatch.clashes.insert(id.clone(), all);
         }

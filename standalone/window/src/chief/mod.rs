@@ -618,8 +618,8 @@ impl Luma {
 
     /// Who else is at work in a folder, by name.
     fn chief_beside(&self, chief: &str, project: &str) -> Vec<String> {
-        let chats = self.chats.iter().filter(|c| c.running() && c.known.own() && c.known.id != chief && crate::undo::overlap(&c.known.project, project)).map(|c| tools::title(&c.known.title));
-        chats.chain(self.board.all.iter().filter(|s| s.at_work() && crate::undo::overlap(&s.project, project)).map(|s| format!("the swarm {}", tools::title(&s.goal)))).collect()
+        let chats = self.chats.iter().filter(|c| c.running() && c.known.own() && c.known.id != chief && crate::undo::overlap(c.known.place(), project)).map(|c| tools::title(&c.known.title));
+        chats.chain(self.board.all.iter().filter(|s| s.at_work() && crate::undo::overlap(s.place(), project)).map(|s| format!("the swarm {}", tools::title(&s.goal)))).collect()
     }
 
     /// Looks up what an order comes down to: the folder, the model, and what there is to know for its right.

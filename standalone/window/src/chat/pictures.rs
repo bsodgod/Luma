@@ -214,7 +214,7 @@ impl Luma {
                 }, window, cx);
                 continue;
             }
-            let project = self.chat().map(|c| PathBuf::from(&c.known.project)).unwrap_or_default();
+            let project = self.chat().map(|c| PathBuf::from(c.known.place())).unwrap_or_default();
             let path = file.strip_prefix(&project).unwrap_or(file).display().to_string();
             let path = if path.contains(' ') { format!("\"{path}\"") } else { path };
             self.input.update(cx, |input, cx| {

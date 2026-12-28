@@ -67,7 +67,7 @@ function prepare(port) {
     const agent = join(folder, ".omp", "agent"), rules = join(own, "omp", ".omp", "agent");
     for (const place of [agent, rules, work]) mkdirSync(place, { recursive: true });
     writeFileSync(join(agent, "models.yml"), `providers:\n  mock:\n    baseUrl: http://127.0.0.1:${port}/v1\n    api: openai-completions\n    apiKey: dummy\n    models:\n      - id: mock-1\n        name: Mock\n        contextWindow: 128000\n        maxTokens: 8192\n`);
-    for (const name of ["guard.mjs", "permits.mjs", "secrets.mjs", "memory.mjs"]) cpSync(join(src, name), join(rules, name));
+    for (const name of ["guard.mjs", "permits.mjs", "secrets.mjs", "memory.mjs", "spent.mjs"]) cpSync(join(src, name), join(rules, name));
     writeFileSync(join(rules, "package.json"), JSON.stringify({ name: "luma-window", private: true, omp: { extensions: ["./guard.mjs", "./memory.mjs"] } }));
     writeFileSync(join(own, "look.cjs"), LOOK);
     writeFileSync(join(rules, ".mcp.json"), JSON.stringify({ mcpServers: { mine: { command: process.execPath, args: [join(own, "look.cjs")] } } }));

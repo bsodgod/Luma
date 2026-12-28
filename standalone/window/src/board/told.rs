@@ -3,7 +3,7 @@
 //! A phone starts no single agents: those run with nobody to ask.
 
 use super::wait::{Way, needs_you};
-use super::{AWAY, READYING, and_also, now, phase, place, plan};
+use super::{AWAY, and_also, now, phase, place, plan};
 use crate::{Luma, folders};
 use crate::chat::{Chat, mild};
 use crate::look::{count, folder, maker};
@@ -115,7 +115,7 @@ impl Luma {
         let ask = ways.first().and_then(|w| self.key_instead(Some(&w.id), false));
         let first = self.saved.project.as_ref().filter(|p| folders.contains(p)).or(folders.first().copied());
         json!({
-            "sizes": SIZES, "size": self.board.size, "plan_first": self.board.plan.sizes(), "modes": modes.collect::<Vec<_>>(), "mode": if self.board.mode == Mode::Full && !all { Mode::Ask } else { self.board.mode },
+            "sizes": SIZES, "size": self.board.size, "plan_first": self.board.plan.sizes(), "apart": self.board.plan.apart(), "modes": modes.collect::<Vec<_>>(), "mode": if self.board.mode == Mode::Full && !all { Mode::Ask } else { self.board.mode },
             "leads": leads.collect::<Vec<_>>(), "lead": lead.map(|w| w.id), "folders": folders.iter().map(|p| json!({ "id": folder_id(p), "name": folder(p), "busy": self.board.at_work(p) })).collect::<Vec<_>>(), "ask": ask,
             "folder": first.and_then(|p| folder_id(p)), "many": self.watch_many(), "why": why,
         })
@@ -136,7 +136,7 @@ impl Luma {
 
     /// Where a swarm stands, and the skills that the person picked for it.
     fn team_line(&self, s: &Squad) -> String {
-        let now = if self.board.lending.contains(&s.id) { READYING.into() } else if self.board.waits_for_folder(s) { AWAY.into() } else { phase(s) };
+        let now = if let Some(what) = self.board.readying(s) { what.into() } else if self.board.waits_for_folder(s) { AWAY.into() } else { phase(s) };
         self.skill_words(s).map_or(now.clone(), |with| mild(&format!("{now}, {with}")))
     }
 
@@ -213,6 +213,7 @@ impl Luma {
             ("stop_one", true) if works => self.stop_member(&one, window, cx),
             ("stop_one", true) => return back.no("This agent is not at work now."),
             ("remove", true) => return back.no("This swarm is not over yet. Stop it first."),
+            ("remove", false) if s.kept_apart() => return back.no("Its changes wait in a copy. Apply or discard them first."),
             ("remove", false) => self.drop_squads(|s| s.id == id),
             ("plan", true) => {
                 let but = with["text"].as_str().unwrap_or_default();
@@ -273,7 +274,7 @@ impl Luma {
             return Err("This is too long for a goal from a phone.".into());
         }
         let skills = and_also(from.as_deref().and_then(|id| self.board.find(id)).map(|s| self.skills_there(&s.with, s.at)).unwrap_or_default(), skill);
-        let same = |s: &&Squad| !s.over() && now().saturating_sub(s.at) < TWICE && s.project == project && (s.mode, s.size, &s.lead.route) == (mode, size, &lead.id) && s.earlier.is_some() == from.is_some() && (s.goal == goal || goal.is_empty()) && s.with == skills;
+        let same = |s: &&Squad| !s.over() && now().saturating_sub(s.at) < TWICE && s.project == project && (s.mode, s.size, &s.lead.route) == (mode, size, &lead.id) && s.earlier.is_some() == from.is_some() && s.apart.is_some() == (with["apart"] == true && mode != Mode::Read) && (s.goal == goal || goal.is_empty()) && s.with == skills;
         if let Some(s) = self.board.all.iter().find(same) {
             return Ok(s.id.clone());
         }
@@ -283,6 +284,9 @@ impl Luma {
             return Err("This swarm would use an API key, which costs extra. Open the form again to say yes.".into());
         }
         let id = self.add_squad(project, goal, skills, mode, size, first, lead, from.as_deref())?;
+        if with["apart"] == true {
+            self.put_apart(&id);
+        }
         self.go_on(&id, window, cx);
         match self.board.find(&id) {
             Some(s) if s.phase == Phase::Failed => Err(s.error.clone().unwrap_or_else(|| "The swarm could not start.".into())),

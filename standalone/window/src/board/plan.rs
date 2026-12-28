@@ -39,6 +39,8 @@ const GONE: &str = "The swarm has moved on meanwhile.";
 #[serde(default)]
 struct Chosen {
     show_first: Option<bool>,
+    /// The next swarm works in a separate copy of the folder.
+    apart: bool,
 }
 
 /// What this remembers.
@@ -114,6 +116,10 @@ impl Plan {
     /// Whether a swarm of this size shows its plan first.
     pub fn first(&self, size: usize) -> bool {
         self.chosen.now.show_first.unwrap_or(size >= MANY)
+    }
+
+    pub fn apart(&self) -> bool {
+        self.chosen.now.apart
     }
 
     /// The sizes for which it does.
@@ -260,7 +266,7 @@ impl Luma {
             return Err("Say what should be different.".into());
         }
         let s = self.with_plan(id)?;
-        if !crate::folders::there(&s.project) {
+        if !crate::folders::there(s.place()) {
             return Err("Its folder is gone.".into());
         }
         s.plan_again(but.trim().into());
@@ -492,6 +498,16 @@ impl Luma {
     }
 
     /// In the form for a new swarm.
+    pub(super) fn apart_switch(&self, cx: &mut Context<Self>) -> Switch {
+        Switch::new("work-apart").small().label("Work in a copy").checked(self.board.plan.apart()).on_click(cx.listener(|this, on: &bool, window, cx| {
+            this.board.plan.chosen.now.apart = *on;
+            if let Err(why) = this.board.plan.chosen.save() {
+                this.fail(why, window, cx);
+            }
+            cx.notify();
+        }))
+    }
+
     pub(super) fn plan_switch(&self, cx: &mut Context<Self>) -> Switch {
         Switch::new("plan-first").small().label("Show me the plan first").checked(self.board.plan.first(self.board.size)).on_click(cx.listener(|this, on: &bool, window, cx| {
             this.board.plan.chosen.now.show_first = Some(*on);
