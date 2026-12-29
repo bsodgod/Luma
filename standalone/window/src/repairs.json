@@ -551,5 +551,47 @@
     ],
     "old": "const hint = typeof projectHint === \"string\" ? projectHint.trim() : \"\";",
     "new": "const hint = ompBridge.original(typeof projectHint === \"string\" ? projectHint.trim() : \"\");"
+  },
+  {
+    "why": "Sync all took out what another program had put into OMP's list of servers meanwhile.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "function syncJsonFile(file, mcps, secrets) {\n  let doc = {};\n  if (fs2.existsSync(file)) {\n    doc = readJson(file);\n    if (!doc",
+    "new": "function syncJsonFile(...all) {\n  return ompBridge.locked(() => ompBridge.settled(() => syncJsonFileNow(...all)));\n}\nfunction syncJsonFileNow(file, mcps, secrets) {\n  let doc = ompBridge.jsonOf(file);\n  {\n    if (!doc"
+  },
+  {
+    "why": "A test gave up after 4 seconds, while a server that npx or uvx starts is still being fetched the first time.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "mcpEnvWithSecrets(mcp, secrets), 4e3)",
+    "new": "mcpEnvWithSecrets(mcp, secrets), 45e3)"
+  },
+  {
+    "why": "A server on the web that wants a key got none, neither in a test nor by Sync all.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "async function httpFetchTools(url, timeoutMs) {",
+    "new": "async function httpFetchTools(url, timeoutMs, key) {"
+  },
+  {
+    "why": "A server on the web that wants a key got none, neither in a test nor by Sync all.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "const base = { \"content-type\": \"application/json\", accept: \"application/json, text/event-stream\" };",
+    "new": "const base = { \"content-type\": \"application/json\", accept: \"application/json, text/event-stream\", ...key ? { authorization: `Bearer ${key}` } : {} };"
+  },
+  {
+    "why": "A server on the web that wants a key got none, neither in a test nor by Sync all.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "await httpFetchTools(mcp.url, 3500);",
+    "new": "await httpFetchTools(mcp.url, 1e4, mcpEnvWithSecrets(mcp, secrets).BEARER_TOKEN);"
+  },
+  {
+    "why": "A server on the web that wants a key got none, neither in a test nor by Sync all.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "return mcp.transport === \"http\" ? { url: mcp.url } :",
+    "new": "return mcp.transport === \"http\" ? { url: mcp.url, headers: env.BEARER_TOKEN ? { Authorization: `Bearer ${env.BEARER_TOKEN}` } : {} } :"
+  },
+  {
+    "why": "A server on the web that wants a key got none, neither in a test nor by Sync all.",
+    "files": ["mcp-app/dist/hub-rpc.mjs", "mcp-app/dist/server.mjs"],
+    "old": "    next.url = spec.url;\n",
+    "new": "    next.url = spec.url;\n    if (Object.keys(spec.headers).length) next.headers = { ...next.headers, ...spec.headers };\n"
   }
 ]

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import path, { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -601,6 +602,68 @@ test("what another program saves meanwhile is not lost", async () => {
     const text = readFileSync(file, "utf8"), lost = Array.from({ length: many }, (_, i) => `other-${i}.`).filter(word => !text.includes(word));
     assert.deepEqual(lost, []);
   });
+});
+
+test("Sync all takes nothing out that another program puts into OMP's list of servers", async () => {
+  const folder = at("user", ".omp", "agent"), file = join(folder, "mcp.json"), many = 40, all = () => JSON.parse(readFileSync(file, "utf8")).mcpServers;
+  mkdirSync(folder, { recursive: true });
+  await backend(async ask => {
+    const sync = () => tool(ask, "ai_hub_sync_mcps", {});
+    await tool(ask, "ai_hub_upsert_mcp", { id: "demo", transport: "stdio", command: "demo.exe", enabled: true });
+    // Without a file it makes one, and one that is damaged stays as it is.
+    assert.ok((await sync()).ok);
+    assert.equal(all().demo.command, "demo.exe");
+    writeFileSync(file, "{ broken");
+    await sync();
+    assert.equal(readFileSync(file, "utf8"), "{ broken");
+    writeFileSync(file, JSON.stringify({ mcpServers: { mine: { command: "mine.exe" } } }));
+    const other = spawn(process.execPath, ["-e", `const fs = require("node:fs"), file = process.argv[1]; let n = 0;
+      const step = () => { try { const had = JSON.parse(fs.readFileSync(file, "utf8")); had.mcpServers["other-" + n] = { command: "x" }; fs.writeFileSync(file, JSON.stringify(had));
+        if (!fs.readFileSync(file, "utf8").includes('"other-' + n + '"')) throw 0; if (++n === ${many}) return; } catch {} setTimeout(step, 7); }; step();`, file]);
+    let runs = true;
+    const ended = new Promise(done => other.on("exit", code => (runs = false, done(code))));
+    while (runs) await sync();
+    assert.equal(await ended, 0);
+    const has = all();
+    assert.deepEqual(["mine", ...Array.from({ length: many }, (_, i) => `other-${i}`)].filter(name => !has[name]), []);
+    assert.ok((await sync()).ok && all().demo);
+  });
+  rmSync(folder, { recursive: true });
+});
+
+test("a server on the web gets its key, in a test and by Sync all, and only that one", async () => {
+  const folder = at("user", ".omp", "agent"), seen = [];
+  const web = createServer((req, res) => {
+    seen.push(req.headers.authorization);
+    let body = "";
+    req.on("data", text => body += text).on("end", () => {
+      const { id, method } = JSON.parse(body);
+      if (req.url === "/key" && req.headers.authorization !== "Bearer abc") return res.writeHead(401).end();
+      res.writeHead(id ? 200 : 202, { "content-type": "application/json" }).end(id ? JSON.stringify({ jsonrpc: "2.0", id, result: method === "initialize" ? { serverInfo: { name: "w" } } : { tools: [{ name: "one" }] } }) : "");
+    });
+  });
+  await new Promise(done => web.listen(0, "127.0.0.1", done));
+  const url = `http://127.0.0.1:${web.address().port}`;
+  try {
+    await backend(async ask => {
+      await tool(ask, "ai_hub_upsert_mcp", { id: "keyed", transport: "http", url: `${url}/key`, secretEnvKeys: ["BEARER_TOKEN"], enabled: true });
+      await tool(ask, "ai_hub_upsert_mcp", { id: "open", transport: "http", url: `${url}/open`, enabled: true });
+      const tried = async id => (await tool(ask, "ai_hub_test_mcp", { id })).data.result;
+      assert.equal((await tried("keyed")).status, "unknown");
+      await tool(ask, "ai_hub_set_mcp_secret", { id: "keyed", key: "BEARER_TOKEN", value: "abc" });
+      const had = await tried("keyed");
+      assert.deepEqual([had.status, had.toolCount], ["online", 1]);
+      seen.length = 0;
+      assert.equal((await tried("open")).status, "online");
+      assert.ok(seen.length && seen.every(key => key === undefined));
+      assert.ok((await tool(ask, "ai_hub_sync_mcps", { ids: ["keyed", "open"] })).ok);
+      const { keyed, open } = JSON.parse(readFileSync(join(folder, "mcp.json"), "utf8")).mcpServers;
+      assert.deepEqual([keyed.headers, open.headers], [{ Authorization: "Bearer abc" }, undefined]);
+    });
+  } finally {
+    web.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 test("a change begins again if the document is another one by then, and gives up in the end", () => {

@@ -1,5 +1,6 @@
 //! The MCP servers that routes can use.
 
+pub mod catalog;
 mod told;
 mod tools;
 
@@ -30,7 +31,7 @@ const OWN: [&str; 8] = ["luma", "ai-orchestrator_hub", "ai-orchestrator-hub", "a
 /// What the switch, Delete and a change leave undone.
 const STAYS: &str = "A server that is in OMP's own file, ~/.omp/agent/mcp.json, stays there as it is, and OMP and your chats keep loading that copy until you take it out of the file. Sync all writes your changes into it, but takes nothing out.";
 
-/// A server Luma knows, or one of its catalog.
+/// A server Luma knows, or one of the Catalog.
 #[derive(Clone, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Mcp {
@@ -45,6 +46,7 @@ pub struct Mcp {
     url: Option<String>,
     command: Option<String>,
     args: Vec<String>,
+    env: BTreeMap<String, String>,
     secret_env_keys: Vec<String>,
     secret_env_status: BTreeMap<String, Secret>,
     trigger_keywords: Vec<String>,
@@ -107,7 +109,8 @@ pub struct Mcps {
 }
 
 enum Open {
-    Catalog,
+    /// With the field that searches it.
+    Catalog(Entity<InputState>),
     Server(Box<Form>),
     Tools(tools::Tools),
 }
@@ -227,9 +230,24 @@ impl Left {
 }
 
 impl Mcp {
+    /// None of what it asks for was typed yet.
+    fn lacks_a_secret(&self) -> bool {
+        !self.secret_env_keys.is_empty() && !self.secret_env_keys.iter().any(|key| self.secret_env_status.get(key).is_some_and(|s| s.has_value))
+    }
+
     /// How many tools it has. The backend also says 0 of a server that nobody asked yet.
     fn tools(&self) -> Option<u64> {
         self.tool_count.filter(|n| *n > 0)
+    }
+
+    /// The backend says "ready" as soon as the program is there, and "online" of any address that something listens at.
+    /// Whether it works is only known once it told its tools.
+    fn state(&self) -> &str {
+        match self.status.as_deref().unwrap_or_default() {
+            "" | "online" | "ready" if self.tools().is_none() => "not tested",
+            "" => "ready",
+            status => status,
+        }
     }
 }
 
@@ -357,7 +375,7 @@ impl Luma {
 
     /// How it is, in a word or two.
     fn mcp_state<'a>(&self, id: &str, m: &'a Mcp) -> &'a str {
-        if self.mcps.silent.contains(id) { "no answer" } else { m.status.as_deref().filter(|s| !s.is_empty()).unwrap_or("unchecked") }
+        if self.tries_mcp(id) { "testing" } else if self.mcps.silent.contains(id) { "no answer" } else { m.state() }
     }
 
     /// Runs after the state was read again.
@@ -394,6 +412,7 @@ impl Luma {
                 let line = answer.text.lines().next().unwrap_or("Done").to_string();
                 if no_answer(&answer) { this.fail(line, window, cx) } else { this.say(line, window, cx) }
             }
+            Err(why) if why.contains("\"uvx\" not found") => this.fail(format!("This server {}", catalog::NO_UV), window, cx),
             Err(why) => this.fail(why, window, cx),
         });
     }
@@ -498,9 +517,7 @@ impl Luma {
         }
         let transport = if form.http { "http" } else { "stdio" };
         let mut args = json!({ "id": id, "name": if name.is_empty() { &id } else { &name }, "transport": transport, "categories": routes, "triggerKeywords": list(&text(&form.words)), "usageHint": text(&form.hint), "syncTargets": { "omp": true } });
-        let known = self.state.snapshot.mcps.get(&id);
-        let gallery = self.state.snapshot.mcp_gallery.iter().find(|g| g.id == id);
-        let saved = known.or(gallery);
+        let saved = self.state.snapshot.mcps.get(&id);
         if form.http {
             let url = text(&form.url);
             args["url"] = match saved.and_then(|m| m.url.as_ref()) {
@@ -525,6 +542,9 @@ impl Luma {
             let lines = unmask(&lines, old).ok_or(format!("Type the secret again where {HIDDEN} stands."))?;
             if lines.len() > MOST_ARGS || lines.iter().any(|a| a.encode_utf16().count() > MOST_ARG) {
                 return Err(format!("At most {MOST_ARGS} arguments of {MOST_ARG} characters each."));
+            }
+            if let Some(blank) = catalog::blank(&lines) {
+                return Err(format!("Put your own {} where {blank} stands.", blank.trim_matches(['<', '>'])));
             }
             args["command"] = command.into();
             args["args"] = lines.into();
@@ -578,7 +598,8 @@ impl Luma {
             self.mcps.silent.remove(&id);
             let copy = if known_to_omp(&id) { " Chats use the copy in OMP's mcp.json, which stays as it was. Press Sync all, with the server on, to update it." } else { "" };
             self.say(done + copy, window, cx);
-            return self.refresh(window, cx);
+            // Reads the state again when it is through.
+            return self.probe_mcp(id, window, cx);
         };
         // A new key opens the same door. Anything else, such as the address of a database, can lead to another one.
         let other = !secret_name(&key);
@@ -593,36 +614,9 @@ impl Luma {
         });
     }
 
-    fn add_from_catalog(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(entry) = self.state.snapshot.mcp_gallery.iter().find(|g| g.id == id).cloned() else { return };
-        let routes = if entry.categories.is_empty() { vec!["*".to_string()] } else { entry.categories.clone() };
-        let mut args = json!({ "id": entry.id, "name": entry.name, "description": entry.description, "group": entry.group, "transport": entry.transport, "categories": routes, "triggerKeywords": entry.trigger_keywords, "usageHint": entry.usage_hint, "syncTargets": { "omp": true } });
-        if entry.transport == "http" {
-            args["url"] = entry.url.clone().into();
-        } else {
-            args["command"] = entry.command.clone().into();
-            args["args"] = entry.args.clone().into();
-        }
-        if !entry.secret_env_keys.is_empty() {
-            args["secretEnvKeys"] = entry.secret_env_keys.clone().into();
-        }
-        self.mcps.open = None;
-        self.change("ai_hub_upsert_mcp", args, window, cx, move |this, window, cx| {
-            // One that needs a token asks for it right away.
-            if !entry.secret_env_keys.is_empty() {
-                let mcp = Mcp { categories: routes, ..entry };
-                this.edit_mcp(Some(mcp.id.clone()), mcp, window, cx);
-            }
-        });
-        cx.notify();
-    }
-
     /// The buttons at the right of the page's title.
     pub fn mcps_actions(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let catalog = button("catalog", "Catalog").outline().on_click(cx.listener(|this, _, _, cx| {
-            this.mcps.open = Some(Open::Catalog);
-            cx.notify();
-        }));
+        let catalog = button("catalog", "Catalog").outline().on_click(cx.listener(|this, _, window, cx| this.open_catalog(window, cx)));
         let custom = button("custom-mcp", "+ Custom MCP").primary().on_click(cx.listener(|this, _, window, cx| this.edit_mcp(None, Mcp::default(), window, cx)));
         Some(row().gap(px(6.)).child(catalog).child(custom).into_any_element())
     }
@@ -630,8 +624,12 @@ impl Luma {
     pub fn mcps_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let scan = button("scan-mcps", "Scan local").outline().on_click(cx.listener(|this, _, window, cx| this.change("ai_hub_scan_mcps", json!({}), window, cx, |_, _, _| {})));
         let sync = button("sync-mcps", "Sync all").outline().on_click(cx.listener(|this, _, window, cx| this.change("ai_hub_sync_mcps", json!({}), window, cx, |_, _, _| {})));
-        let about = "New chats get the servers that are on. Sync all also writes them into OMP's mcp.json, for every other OMP on this computer. Binary reversing needs none: OMP has its own disassembler.";
-        let toolbar = labeled(small().child(about), row().gap(px(6.)).child(scan).child(sync)).mb(px(10.));
+        let again = button("restart-mcps", "Restart servers").outline().on_click(cx.listener(|this, _, window, cx| match hub::restart_servers() {
+            Ok(()) => this.say("Each open chat restarts its servers with its next message.", window, cx),
+            Err(why) => this.fail(format!("The servers cannot be restarted: {why}"), window, cx),
+        }));
+        let about = "Chats get the servers that are on; one that is open takes changes with its next message. Sync all also writes them into OMP's mcp.json, for every other OMP on this computer. Binary reversing needs none: OMP has its own disassembler.";
+        let toolbar = labeled(small().child(about), row().gap(px(6.)).child(again).child(scan).child(sync)).mb(px(10.));
         let rows = self.state.snapshot.mcps.iter().map(|(id, m)| self.mcp_row(id, m, cx)).collect();
         let none = if self.loaded { "No MCP servers yet. Pick one from the Catalog, or add your own with + Custom MCP.".into() } else { self.waiting("Loading…") };
         let list = if Room::now().stacked() { numbers(&COLUMNS[..2], &["Server", "Status"], &[], rows, none) } else { table(&COLUMNS, &["Server", "Status", "Routes", "Actions"], rows, none) };
@@ -647,7 +645,7 @@ impl Luma {
             "missing" | "no answer" => BAD,
             _ => DIM,
         };
-        let status = m.tools().filter(|_| status != "no answer").map_or(status.to_string(), |n| format!("{status} · {n} tools"));
+        let status = m.tools().filter(|_| !matches!(status, "no answer" | "testing")).map_or(status.to_string(), |n| format!("{status} · {n} tools"));
         let act = |what: &str, label: &'static str| button(SharedString::from(format!("{what}-{id}")), label).ghost().px(px(6.));
         let key = id.to_string();
         let switch = Switch::new(SharedString::from(format!("on-{id}"))).checked(self.mcp_on(id, m.enabled)).on_click(cx.listener(move |this, on: &bool, window, cx| this.switch_mcp(key.clone(), *on, window, cx)));
@@ -670,41 +668,10 @@ impl Luma {
 
     pub fn mcps_form(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         Some(match self.mcps.open.as_ref()? {
-            Open::Catalog => self.mcp_catalog(cx),
+            Open::Catalog(find) => self.mcp_catalog(find, cx),
             Open::Server(form) => self.mcp_server(form, cx),
             Open::Tools(tools) => self.mcp_tools(tools, cx),
         })
-    }
-
-    fn mcp_catalog(&self, cx: &mut Context<Self>) -> AnyElement {
-        let tiles: Vec<_> = self
-            .state
-            .snapshot
-            .mcp_gallery
-            .iter()
-            .map(|g| {
-                let added = self.state.snapshot.mcps.contains_key(&g.id);
-                let (id, name) = (g.id.clone(), g.name.clone().unwrap_or_else(|| g.id.clone()));
-                let mark = if added { tag("Added").text_color(rgb(GOOD)) } else { tag(g.group.clone()) };
-                let tile = panel()
-                    .id(SharedString::from(format!("add-{id}")))
-                    .test_support()
-                    .aria_label(name.clone())
-                    .min_w_0()
-                    .px_3()
-                    .py(px(10.))
-                    .gap_1()
-                    .child(row().justify_between().gap_2().child(div().min_w_0().truncate().font_weight(FontWeight::MEDIUM).child(name)).child(mark))
-                    .child(small().truncate().child(g.description.clone()));
-                if added {
-                    return tile.into_any_element();
-                }
-                choice(tile).cursor_pointer().hover(|d| d.border_color(rgb(LIGHT))).on_click(cx.listener(move |this, _, window, cx| this.add_from_catalog(&id, window, cx))).into_any_element()
-            })
-            .collect();
-        let body = body("catalog-body").child(div().grid().grid_cols(if Room::now().stacked() { 1 } else { 2 }).gap_2().children(tiles));
-        let foot = foot().child(small().flex_1().child("New chats get what you add.")).child(self.cancel("Close", cx));
-        self.modal(580., "MCP Catalog", "Add popular MCP servers with smart category routing.", body, foot, cx)
     }
 
     fn mcp_server(&self, form: &Form, cx: &mut Context<Self>) -> AnyElement {
@@ -719,7 +686,9 @@ impl Luma {
             }))
         };
         let chips = chips().child(transport(true, "HTTP", cx)).child(transport(false, "Stdio", cx));
-        let mut body = body("mcp-form").child(field("Name", input(&form.name))).child(field("Transport", chips));
+        let setup = form.id.as_deref().and_then(catalog::entry).map(|e| e.setup.as_str()).filter(|text| !text.is_empty());
+        let setup = setup.map(|text| panel().flex_none().px_3().py(px(10.)).text_size(px(12.)).child(text));
+        let mut body = body("mcp-form").children(setup).child(field("Name", input(&form.name))).child(field("Transport", chips));
         body = if form.http {
             body.child(field("Server URL", input(&form.url).font_family(MONO)))
         } else {
@@ -735,7 +704,7 @@ impl Luma {
             .child(field("Kinds of task that get it (names with commas between, or * for all)", input(&form.routes).font_family(MONO)))
             .child(field("Words in a task that bring it in (optional)", input(&form.words).font_family(MONO)))
             .child(field("Usage hint (optional)", input(&form.hint)))
-            .child(small().flex_none().child(format!("Switching a server off keeps it from agents and new chats. {STAYS}")));
+            .child(small().flex_none().child(format!("Switching a server off keeps it from agents and chats. {STAYS}")));
         let label = match (form.saving, &form.id) {
             (true, _) => "Saving…",
             (_, None) => "Add MCP",
@@ -747,16 +716,13 @@ impl Luma {
             cx.notify();
         }));
         let foot = foot().flex_wrap().justify_end().children(wrong(form.wrong.clone())).child(cancel).child(save);
-        let about = if form.copied { "Saved in Luma, for its agents. Chats use the copy in OMP's mcp.json until you press Sync all." } else { "Saved in Luma, for its agents and new chats." };
+        let about = if form.copied { "Saved in Luma, for its agents. Chats use the copy in OMP's mcp.json until you press Sync all." } else { "Saved in Luma, for its agents and chats." };
         self.modal(560., form.title.clone(), about, body, foot, cx)
     }
 
     /// What a right click anywhere on the page offers.
     pub fn mcps_menu(&self, rows: Rows) -> Rows {
-        rows.add("Add custom MCP", |this, window, cx| this.edit_mcp(None, Mcp::default(), window, cx)).add("MCP catalog", |this, _, cx| {
-            this.mcps.open = Some(Open::Catalog);
-            cx.notify();
-        })
+        rows.add("Add custom MCP", |this, window, cx| this.edit_mcp(None, Mcp::default(), window, cx)).add("MCP catalog", |this, window, cx| this.open_catalog(window, cx))
     }
 
     /// What a right click on one of them offers.
@@ -791,6 +757,13 @@ mod tests {
         assert!(!Mcp::default().far());
         let run = |args: &[&str]| Mcp { command: Some("npx".into()), args: words(args), ..Mcp::default() }.mark();
         assert!(run(&["a"]).is_some() && run(&["a"]) == run(&["a"]) && run(&["a"]) != run(&["b"]) && of("http://localhost:1").mark() != of("http://localhost:2").mark());
+    }
+
+    #[test]
+    fn a_program_that_is_only_there_is_not_ready() {
+        let of = |status: &str, tools| Mcp { status: Some(status.into()), tool_count: Some(tools), ..Mcp::default() }.state().to_string();
+        assert_eq!([of("ready", 0), of("online", 0), of("", 0), of("missing", 0), of("offline", 3)], ["not tested", "not tested", "not tested", "missing", "offline"]);
+        assert_eq!([of("ready", 9), of("online", 2)], ["ready", "online"]);
     }
 
     #[test]

@@ -27,7 +27,7 @@ Luma is under the [MIT license](../../LICENSE). It grew out of a project by Ice 
   [Ask from any program](#ask-from-any-program),
   [Talking instead of typing](#talking-instead-of-typing),
   [Doors: starting chats from elsewhere](#doors-starting-chats-from-elsewhere),
-  [Old chats from Claude Code and Codex](#old-chats-from-claude-code-and-codex), [Share](#share),
+  [Old chats from other programs](#old-chats-from-other-programs), [Share](#share),
   [Shortcuts](#shortcuts)
 - **Your data:** [Where your data is](#where-your-data-is), [Update](#update),
   [Uninstall](#uninstall), [When something stops](#when-something-stops)
@@ -1479,14 +1479,24 @@ Luma never picks or changes a model because of this.
 
 ## MCP servers
 
-An MCP server gives models more tools. The page **MCPs** lists yours. New chats get the servers that
-are on.
+An MCP server gives models more tools. The page **MCPs** lists yours. Chats get the servers that
+are on. One that is open takes what you change here with its next message.
 
-- **Add one:** "Catalog" has known ones. "+ Custom MCP" takes any other, by its web address (HTTP)
-  or as a program that is started (Stdio). "Scan local" takes over the servers that stand in OMP's
+- **Add one:** "Catalog" has 40 known ones, with a search. "+ Custom MCP" takes any other, by its web
+  address (HTTP) or as a program that is started (Stdio). "Scan local" takes over the servers that stand in OMP's
   `mcp.json`.
+- **What is in the Catalog** was looked through for anything harmful, which is no promise that it is safe.
+  Those that run on this PC stay at the version that was looked at, with all they need, until a newer
+  Luma brings another one: then the Catalog says "Update". Those on the web can change at any time.
+  Where a server reports how it is used, that is off. "Third party" means that it was not made by the
+  company or program it works with.
+- **"Needs uv"** is on servers written in Python. Install it with `winget install astral-sh.uv` and
+  start Luma again.
+- **A key for a server on the web** goes into `BEARER_TOKEN`.
 - **Each row** has a switch, "Tools" (which of them only look, see "What runs unasked"), "Edit",
   "Probe" (whether it answers) and "Delete".
+- **"Restart servers"** has each open chat stop its servers and start them again with its next message.
+  Use it when one crashed, or when you opened IDA or x64dbg only after the chat began.
 - **"Sync all"** also writes the servers that are on into OMP's `mcp.json`, for every other OMP on
   this PC. It leaves other servers there as they are and takes nothing out.
 - **A server in OMP's own file,** `.omp\agent\mcp.json`, stays there also when you switch it off or
@@ -1902,11 +1912,11 @@ models said about a folder. Start Claude Code or Codex again after you switch th
 
 If a model refuses, the request ends there. Luma does not reword it or give it to another model.
 
-## Old chats from Claude Code and Codex
+## Old chats from other programs
 
-Under Share, "Look for chats..." lists the chats that Claude Code and Codex have on this PC. Tick
-the ones you want. Nothing is read before you look, and their files are never changed. You can stop
-at any time; what is here stays, and the rest can follow later.
+Under Share, "Look for chats..." lists the chats that Claude Code, Codex and DeepSeek Harness have
+on this PC. Tick the ones you want. Nothing is read before you look, and their files are never
+changed. You can stop at any time; what is here stays, and the rest can follow later.
 
 - Your messages, the answers, the model, the time and the titles of steps are copied. Pictures,
   hidden thinking and what came out of tools stay behind. Known forms of keys are removed.
@@ -1916,6 +1926,10 @@ at any time; what is here stays, and the rest can follow later.
   your first message. If that message cannot be saved, the end of the old chat goes along with the
   next one. This needs the folder to be there still.
 - Bringing in a chat again only adds what is new. "Partly here" means that there is more of it.
+- **DeepSeek Harness on another PC:** export the chat there, copy the ZIP into Downloads here and unpack
+  it. Luma finds the folder `dsh-session-...` by its name. Its helpers' chats stay behind.
+- **The folder of a chat is not on this PC:** open the chat and press "Choose its folder...". Then you can
+  go on with it there, and models that may use old chats find it in that folder.
 - Models do not get old chats by themselves, and Usage does not count them. "Models may use them"
   and "Look for refusals in them too" are off until you turn them on.
 - "Delete all..." under Share takes all of them out of Luma again. "Forget all" in the Vault does
@@ -2239,7 +2253,7 @@ The files in `src/`:
 | `computer/` | Computer use: the tool with its rules (`computer.mjs`), the settings and the strip, the invisible desktop (`hidden.rs`), and the account of the AI (`seat.rs`, with `seat-make.ps1` and `seat-remove.ps1`). Test it with `node --test src/computer/computer.test.mjs`, and with real apps by `src/computer/trial.mjs` |
 | `done/` | "Work until…": the conditions, the check of another model, and what goes back |
 | `share.rs` | Exporting and importing configuration, and about |
-| `bringin/`, `outside.mjs`, `brought.mjs` | Old chats of Claude Code and Codex: finding, reading and keeping them |
+| `bringin/`, `outside.mjs`, `brought.mjs` | Old chats of Claude Code, Codex and DeepSeek Harness: finding, reading and keeping them |
 | `palette.rs` | The command palette |
 | `chat/find.rs` | Going to a message that was found by its words |
 | `menu.rs`, `dialog.rs`, `look.rs` | Right-click menus, dialogs, colors and shared pieces |

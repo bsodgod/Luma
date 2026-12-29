@@ -16,7 +16,8 @@ put(join(omp, "config/registry.js"), "export const lookup = (name) => ({ get: (s
 put(join(omp, "task/discovery.js"), `export const discoverAgents = async (cwd) => ({ agents: Object.entries({ mine: "user", scout: "bundled", theirs: "project", routed: "project" }).map(([name, source]) => ({ name, source })) });`);
 put(join(omp, "utils/file-mentions.js"), String.raw`export const extractFileMentions = (text) => [...text.matchAll(/@(?:"([^"]+)"|'([^']+)'|([^\s@]+))/g)].map((m) => m[1] ?? m[2] ?? m[3].replace(/[)\]}>.,;:!?"'\x60]+$/, ""));`);
 put(join(omp, "session/session-maintenance.js"), "export class SessionMaintenance { resolveCompactionModelCandidates(model, all, filter) { return [model, ...all].filter((one) => !filter || filter(one)); } }");
-put(join(omp, "session/agent-session.js"), "export class AgentSession { startHintCompression() { this.asked = true; } }");
+put(join(omp, "session/agent-session.js"), "export class AgentSession { startHintCompression() { this.asked = true; } startPendingMCPDiscovery() {} reloadMCPServers() { return globalThis.reload(); } }");
+put(join(omp, "mcp/manager.js"), "export class MCPManager { static instance() { return globalThis.mcps && new MCPManager(); } listServers() { return globalThis.mcps; } disconnectAll() { globalThis.stopped = (globalThis.stopped ?? 0) + 1; } waitForPendingConnections() { return globalThis.mcpsReady?.() ?? Promise.resolve(); } }");
 put(join(omp, "capability.js"), "const all = globalThis.readers = {}; export const getCapability = (what) => all[what] ??= { providers: [] }; export const registerProvider = (what, reader) => getCapability(what).providers.push(reader);");
 // A disassembler that finds a program in what ends with .exe, wherever it lies.
 put(join(omp, "disasm/active.js"), "export const cfgDisasmBackend = { get: () => 'ghidra' };");
@@ -240,4 +241,78 @@ test("the window hears once which tools there are", async () => {
   await all("turn_start", {});
   await all("turn_start", {});
   assert.deepEqual([told.length, Object.keys(told[0])], [1, ["ida", "other"]]);
+});
+
+test("the first message waits for the MCP servers, and not for ever", async () => {
+  process.env.LUMA_MCP_WAIT = "300";
+  after(() => { delete process.env.LUMA_MCP_WAIT; delete globalThis.mcps; delete globalThis.mcpsReady; });
+  const server = (status) => [{ name: "slow", status }];
+  // One that needs a moment is there when the message goes out, and nothing is said.
+  const { all, notes } = await chat("ask");
+  globalThis.mcps = server("connecting");
+  globalThis.mcpsReady = () => new Promise((done) => setTimeout(() => { globalThis.mcps = server("connected"); done(); }, 60));
+  await all("before_agent_start", {});
+  assert.deepEqual([globalThis.mcps[0].status, notes], ["connected", []]);
+  // One that hangs is waited for once.
+  let asked = 0;
+  globalThis.mcps = server("connecting");
+  globalThis.mcpsReady = () => { asked += 1; return new Promise(() => {}); };
+  await all("before_agent_start", {});
+  await all("before_agent_start", {});
+  assert.deepEqual([asked, notes], [1, ["Still starting: slow. This answer goes on without the tools of this MCP server."]]);
+  delete globalThis.mcpsReady;
+});
+
+test("an open chat takes the servers that changed, once", async () => {
+  const { AgentSession } = await import(pathToFileURL(join(omp, "session/agent-session.js")).href), file = join(home, ".mcp.json"), SESSION = Symbol.for("luma.session");
+  after(() => { delete globalThis.reload; delete globalThis[SESSION]; delete globalThis.stopped; for (const one of [file, join(home, "mcp-again")]) rmSync(one, { force: true }); });
+  writeFileSync(file, "one");
+  let times = 0;
+  globalThis.reload = async () => { times += 1; };
+  const { all, notes } = await chat("ask"), agent = await chat("ask", { agent: true }), say = async (who) => { new AgentSession().startPendingMCPDiscovery(); await who.all("before_agent_start", {}); };
+  await say({ all });
+  assert.equal(times, 0);
+  writeFileSync(file, "two");
+  await say(agent);
+  assert.equal(times, 0);
+  await say({ all });
+  await say({ all });
+  assert.deepEqual([times, notes, globalThis.stopped], [1, [], undefined]);
+  // "Restart servers" stops them all first, also if the list is the same.
+  globalThis.mcps = [];
+  writeFileSync(join(home, "mcp-again"), "1");
+  await say({ all });
+  await say({ all });
+  assert.deepEqual([times, globalThis.stopped], [2, 1]);
+  delete globalThis.mcps;
+  globalThis.reload = async () => { throw new Error("gone"); };
+  writeFileSync(file, "three");
+  await say({ all });
+  assert.match(notes[0], /^Your changes to the MCP servers did not reach this chat\..* gone$/);
+});
+
+test("the person hears once that an MCP server did not start", async () => {
+  after(() => delete globalThis.mcps);
+  const { all, notes } = await chat("ask"), down = (name, error, status = "disconnected") => ({ name, status, error }), key = `sk-${"a1B2".repeat(12)}`;
+  // Before OMP has any, while one still starts, and when one was only stopped because nobody used it.
+  await all("before_agent_start", {});
+  globalThis.mcps = [down("slow", undefined, "connecting"), down("idle"), down("good", undefined, "connected")];
+  await all("before_agent_start", {});
+  assert.deepEqual(notes, []);
+  globalThis.mcps = [down("bad", `Error:\n  no module, key ${key}`), down("good", undefined, "connected")];
+  await all("before_agent_start", {});
+  await all("turn_start", {});
+  assert.equal(notes.length, 1);
+  assert.match(notes[0], /^The MCP server bad did not start, so this chat goes on without its tools\. It said: Error: no module, key /);
+  assert.ok(!notes[0].includes(key));
+  // Once it ran again, a new failure is news.
+  globalThis.mcps = [down("bad", undefined, "connected")];
+  await all("turn_start", {});
+  globalThis.mcps = [down("bad", "x".repeat(900))];
+  await all("turn_start", {});
+  assert.ok(notes.length === 2 && notes[1].length < 420);
+  // An agent does not say it again.
+  const agent = await chat("ask", { agent: true });
+  await agent.all("before_agent_start", {});
+  assert.deepEqual(agent.notes, []);
 });

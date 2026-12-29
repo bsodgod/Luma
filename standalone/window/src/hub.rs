@@ -349,15 +349,22 @@ fn servers(config: &Value, secrets: &Value, known: &Value) -> Map<String, Value>
         if mcp["enabled"] != true || mcp["syncTargets"]["omp"] == false || known["mcpServers"].get(id).is_some() {
             continue;
         }
+        let secret = |key: &str| secrets["tokens"][format!("mcp:{id}:{key}")].as_str().filter(|s| !s.is_empty());
         let one = if mcp["transport"] == "http" {
-            json!({ "url": mcp["url"] })
+            let mut one = json!({ "url": mcp["url"] });
+            // The backend does the same for a test and for Sync all, see `repairs.json`.
+            if let Some(key) = secret("BEARER_TOKEN") {
+                one["headers"] = json!({ "Authorization": format!("Bearer {key}") });
+            }
+            one
         } else {
             let mut env = mcp["env"].as_object().cloned().unwrap_or_default();
-            let secret = |key: &str| secrets["tokens"][format!("mcp:{id}:{key}")].as_str().filter(|s| !s.is_empty());
             env.extend(mcp["secretEnvKeys"].as_array().into_iter().flatten().filter_map(|key| Some((key.as_str()?.to_string(), secret(key.as_str()?)?.into()))));
             json!({ "command": mcp["command"], "args": mcp["args"], "env": env, "cwd": home() })
         };
-        if one["url"].is_string() || one["command"].is_string() {
+        // One that still waits for a folder or a name would only fail.
+        let args: Vec<_> = one["args"].as_array().into_iter().flatten().filter_map(|arg| arg.as_str().map(String::from)).collect();
+        if (one["url"].is_string() || one["command"].is_string()) && crate::mcps::catalog::blank(&args).is_none() {
             out.insert(id.clone(), one);
         }
     }
@@ -378,6 +385,23 @@ pub fn untouched() -> bool {
 /// of the MCPs page. The error is made for the person to read.
 pub fn give_servers(node: &Path) -> Result<(), String> {
     give_to(&data(), &package(), node)
+}
+
+/// The same for the chats that are open: `guard.mjs` looks at the list before each message. Nothing happens if neither the
+/// settings nor the keys were written since the last time. A new chat says what is wrong with them, so this one does not.
+pub fn pass_on_servers() {
+    static LAST: Mutex<Vec<Option<std::time::SystemTime>>> = Mutex::new(Vec::new());
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    let now: Vec<_> = [data().join("config.json"), data().join("secrets.json"), agent().join("mcp.json")].iter().map(|file| std::fs::metadata(file).and_then(|about| about.modified()).ok()).collect();
+    if *last != now && node().and_then(|node| give_servers(&node)).is_ok() {
+        *last = now;
+    }
+}
+
+/// Has every chat that is open stop its MCP servers and start them again, with its next message.
+pub fn restart_servers() -> std::io::Result<()> {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    put(&package().join("mcp-again"), now.as_millis().to_string().as_bytes())
 }
 
 fn give_to(data: &Path, package: &Path, node: &Path) -> Result<(), String> {
@@ -562,7 +586,6 @@ pub struct Snapshot {
     pub providers: BTreeMap<String, Provider>,
     pub categories: BTreeMap<String, Route>,
     pub mcps: BTreeMap<String, Mcp>,
-    pub mcp_gallery: Vec<Mcp>,
     pub notes: Vec<notes::Note>,
     pub disassembler: disasm::Disassembler,
     /// Which API keys there are, and which of them may be used.
@@ -1441,12 +1464,14 @@ mod tests {
     fn chats_get_the_servers_that_are_on() {
         let config = json!({ "mcps": {
             "web": { "enabled": true, "transport": "http", "url": "http://x/mcp" },
+            "key": { "enabled": true, "transport": "http", "url": "http://k/mcp", "secretEnvKeys": ["BEARER_TOKEN"] },
             "git": { "enabled": true, "transport": "stdio", "command": "npx", "args": ["-y"], "env": { "A": "1" }, "secretEnvKeys": ["TOKEN", "OTHER"] },
             "off": { "enabled": false, "transport": "http", "url": "http://y" },
             "omps": { "enabled": true, "transport": "http", "url": "http://z" },
             "empty": { "enabled": true, "transport": "stdio" },
+            "waits": { "enabled": true, "transport": "stdio", "command": "npx", "args": ["-y", "a@1", "<folder>"] },
         } });
-        let found = servers(&config, &json!({ "tokens": { "mcp:git:TOKEN": "t", "mcp:web:OTHER": "no" } }), &json!({ "mcpServers": { "omps": {} } }));
-        assert_eq!(Value::Object(found), json!({ "web": { "url": "http://x/mcp" }, "git": { "command": "npx", "args": ["-y"], "env": { "A": "1", "TOKEN": "t" }, "cwd": home() } }));
+        let found = servers(&config, &json!({ "tokens": { "mcp:git:TOKEN": "t", "mcp:web:OTHER": "no", "mcp:key:BEARER_TOKEN": "k" } }), &json!({ "mcpServers": { "omps": {} } }));
+        assert_eq!(Value::Object(found), json!({ "web": { "url": "http://x/mcp" }, "key": { "url": "http://k/mcp", "headers": { "Authorization": "Bearer k" } }, "git": { "command": "npx", "args": ["-y"], "env": { "A": "1", "TOKEN": "t" }, "cwd": home() } }));
     }
 }

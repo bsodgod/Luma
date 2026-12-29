@@ -1,13 +1,20 @@
-// Finds the chats that Claude Code and Codex keep on this PC, and reads them. Of all that lies in the folders of these
-// programs, only the files with chats are opened. How they are written is known from OMP, which can read them too. A line
+// Finds the chats that Claude Code, Codex and DeepSeek Harness keep on this PC, and reads them. Of all that lies in the folders of these
+// programs, only the files with chats are opened. How the first two write is known from OMP, which can read them too, and
+// how the third does from its own code, github.com/deepseek-ai/deepseek-harness (session-persistence-jsonl). A line
 // that is written in another way is left out, and the rest of the chat is read all the same.
 import { closeSync, createReadStream, openSync, readSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join, relative, resolve } from "node:path";
-import { pipeline } from "node:stream";
+import { basename, isAbsolute, join, relative, resolve } from "node:path";
+import { readFile } from "node:fs/promises";
+import { pipeline, Readable } from "node:stream";
 import * as zlib from "node:zlib";
 
-const CHAT = /\.jsonl(?:\.zst)?$/;
+const CHAT = /\.jsonl(?:\.zstd?)?$/;
+/** DeepSeek Harness has a folder for each chat. After an update it writes a new file there, and the old one stays. */
+const DSH = /^session(?:\.v(\d+))?\.jsonl(?:\.zstd)?$/;
+/** What it exports, unpacked. */
+const EXPORT = /^dsh-session-/;
+const packed = file => /\.zstd?$/.test(file);
 /** A longer line holds pictures or what came out of a tool. Nobody typed that. */
 const LONGEST = 16 << 20;
 /** No more than this is read of a message, of its answer, of a step, and so many steps. */
@@ -17,9 +24,11 @@ const MOST = { ask: 220_000, reply: 420_000, step: 5000, steps: 1000 };
 export const places = (env = process.env, home = homedir()) => ({
   "claude-code": join(env.CLAUDE_CONFIG_DIR || join(home, ".claude"), "projects"),
   codex: join(env.CODEX_HOME || join(home, ".codex"), "sessions"),
+  // Its own folder, and what it exported on this PC or another one.
+  "deepseek-harness": [join(env.DSH_HOME || join(home, ".dsh"), "sessions"), join(home, "Downloads")],
 });
 
-const timeOf = line => Math.max(0, Date.parse(line.timestamp) || 0);
+const timeOf = line => Math.max(0, Date.parse(line.timestamp) || (Number.isFinite(line.time) ? line.time : 0));
 
 function inside(folder) {
   try {
@@ -37,6 +46,16 @@ export function* files(roots) {
     for (const e of inside(folder)) if (e.isFile() && e.name.endsWith(".jsonl") && !e.name.startsWith("agent-")) yield { source: "claude-code", file: join(folder, e.name) };
   }
   yield* days(roots.codex, 3);
+  const [own, exported] = roots["deepseek-harness"] ?? [];
+  if (own) for (const project of inside(own).filter(e => e.isDirectory())) for (const chat of inside(join(own, project.name)).filter(e => e.isDirectory() && !e.name.includes("~deleting-"))) yield* newest(join(own, project.name, chat.name));
+  if (exported) for (const e of inside(exported).filter(e => e.isDirectory() && EXPORT.test(e.name))) yield* newest(join(exported, e.name));
+}
+
+/** The file of a chat of DeepSeek Harness that was written last. */
+function* newest(folder) {
+  const version = name => Number(DSH.exec(name)[1] ?? 0);
+  const [e] = inside(folder).filter(e => e.isFile() && DSH.test(e.name)).sort((a, b) => version(b.name) - version(a.name));
+  if (e) yield { source: "deepseek-harness", file: join(folder, e.name) };
 }
 
 /** Codex has a folder for each day, in its month, in its year. It packs a chat that is over. */
@@ -50,8 +69,13 @@ function* days(folder, deep) {
 
 /** The file, if it is a chat of that program and no link on the way leads elsewhere. */
 export function checked(roots, source, file) {
-  const root = Object.hasOwn(roots, source) ? roots[source] : "", path = root && relative(root, resolve(file)).toLowerCase();
-  if (!path || path.startsWith("..") || !CHAT.test(file) || relative(realpathSync.native(root), realpathSync.native(file)).toLowerCase() !== path) throw new Error("This is not a chat of Claude Code or Codex.");
+  const dsh = source === "deepseek-harness", known = Object.hasOwn(roots, source) ? [roots[source]].flat() : [];
+  const fits = (root, i) => {
+    const path = relative(root, resolve(file));
+    if (!path || path.startsWith("..") || isAbsolute(path) || !CHAT.test(file) || (dsh && (!DSH.test(basename(file)) || (i === 1 && !EXPORT.test(path))))) return false;
+    return relative(realpathSync.native(root), realpathSync.native(file)).toLowerCase() === path.toLowerCase();
+  };
+  if (!known.some(fits)) throw new Error("This is not a chat of a program that Luma knows.");
   return resolve(file);
 }
 
@@ -64,11 +88,35 @@ function parse(text) {
   }
 }
 
+/** Where a part that is packed by itself ends in a zstd file, or 0 if the rest of it is not there (RFC 8878, 3.1.1). */
+function partEnd(b, from) {
+  if (from + 6 > b.length || b.readUInt32LE(from) !== 0xfd2fb528) return 0;
+  const about = b[from + 4], single = (about >> 5) & 1, long = about >> 6;
+  let at = from + 5 + (single ? 0 : 1) + [0, 1, 2, 4][about & 3] + (long ? 1 << long : single);
+  for (let last = 0; !last; ) {
+    if (at + 3 > b.length) return 0;
+    const head = b.readUIntLE(at, 3);
+    last = head & 1;
+    at += 3 + (((head >> 1) & 3) === 1 ? 1 : head >> 3);
+  }
+  at += about & 4 ? 4 : 0;
+  return at <= b.length ? at : 0;
+}
+
+/**
+ * What a file of DeepSeek Harness holds. It packs what it adds each time by itself, and Node only unpacks the first of these
+ * parts and says nothing. One at the end that was cut off, as after a crash, is left out.
+ */
+async function* unpacked(file) {
+  const all = await readFile(file);
+  for (let from = 0, end; (end = partEnd(all, from)); from = end) yield* pipeline(Readable.from([all.subarray(from, end)]), zlib.createZstdDecompress(), () => {});
+}
+
 /** Each line of a file as an object, with never more than one of them in memory. One that is damaged or cut off is left out. */
 export async function* lines(file) {
-  const raw = createReadStream(file, { highWaterMark: 1 << 18 });
   // Node 22.13 and 22.14 do not have this. Named in the import above, it would keep the whole history from starting there.
-  const stream = file.endsWith(".zst") ? pipeline(raw, zlib.createZstdDecompress(), () => {}) : raw;
+  const raw = () => createReadStream(file, { highWaterMark: 1 << 18 });
+  const stream = file.endsWith(".zstd") ? unpacked(file) : packed(file) ? pipeline(raw(), zlib.createZstdDecompress(), () => {}) : raw();
   let held = [], size = 0;
   const whole = () => {
     const line = size > 0 && size <= LONGEST ? parse(Buffer.concat(held)) : null;
@@ -210,7 +258,25 @@ function codex() {
   };
 }
 
-const reader = source => (source === "codex" ? codex() : claude);
+/** What a line of DeepSeek Harness says. */
+function* deepseek(v) {
+  const d = v.data ?? {};
+  if (v.type === "session") yield { folder: v.cwd, id: v.id, helper: v.origin === "subagent" || v.delegationDepth > 0 };
+  if (v.type === "session/title") yield { title: d.title, own: d.source?.kind === "user" };
+  // Most of what stands there as the person's is its own: the time, the end of a job, a summary of what came before.
+  if (v.type === "user/message" && d.source?.kind === "user") {
+    const parts = partsOf(d.content), said = textsOf(parts).join("\n\n").trim();
+    if (said || parts.length) yield { ask: said || "[picture]", key: String(d.id ?? v.seq) };
+  }
+  if (v.type === "assistant/message") {
+    if (d.message?.source?.model) yield { model: d.message.source.model };
+    for (const text of textsOf(partsOf(d.message?.content))) yield { say: text };
+  }
+  if (v.type === "tool/call" && typeof d.name === "string") yield { step: step(d.name, parse(String(d.arguments ?? ""))) };
+  if (v.type === "turn/end" && (d.reason?.kind === "aborted" || d.reason?.kind === "error")) yield { end: d.reason.kind === "error" ? "failed" : "stopped" };
+}
+
+const reader = source => (source === "codex" ? codex() : source === "deepseek-harness" ? deepseek : claude);
 
 /** Keeps what a line says of the chat as a whole: its folder, its number, its title, and that it belongs to a helper. */
 function note(about, part) {
@@ -282,8 +348,8 @@ export async function glance(source, file) {
     if (first && (part.say || part.step)) break;
   }
   if (!first) return null;
-  // The end of a packed one is only known when all of it is read, and its date is that of the packing.
-  const end = file.endsWith(".zst") ? { last: about.last } : tail(source, file, size);
+  // The end of a packed one is only known when all of it is read, and its date is that of the packing. DeepSeek Harness packs each line as it comes.
+  const end = packed(file) ? { last: source === "deepseek-harness" ? written : about.last } : tail(source, file, size);
   return { source, file, size, changed: mtimeMs, id: about.id ?? basename(file).replace(CHAT, ""), folder: about.folder ?? "", title: end.title ?? about.title ?? first, first: about.first ?? written, last: end.last ?? written };
 }
 

@@ -3,7 +3,7 @@
 import { realpathSync } from "node:fs";
 
 /** Chats brought in from other programs used nothing here. */
-const ELSEWHERE = ["claude-code", "codex"];
+const ELSEWHERE = ["claude-code", "codex", "deepseek-harness"];
 /** So many are listed, and the rest are one. */
 const MOST = 10;
 

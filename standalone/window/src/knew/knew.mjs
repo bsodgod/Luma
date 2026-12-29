@@ -4,7 +4,7 @@
 /** So long is what the person says is true now. */
 const MOST = 500;
 const REF = /^(?:(?:turn|brought|finding):\d+|note:.+\.md)$/s;
-const NAMES = { "claude-code": "Claude Code", codex: "Codex" };
+const NAMES = { "claude-code": "Claude Code", codex: "Codex", "deepseek-harness": "DeepSeek Harness" };
 
 /** What a chat was told, without the marks that `given` has: that it went back, how a finding stood, and when it was struck. */
 const bare = ref => ref.replace(/^back:/, "").replace(/\/(?:\d{13}|checked|wrong)$/, "");

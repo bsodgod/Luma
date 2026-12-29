@@ -1,5 +1,5 @@
-//! Old chats from Claude Code and Codex: finding them, taking them in, and going on with one. `outside.mjs` reads their
-//! files and `brought.mjs` keeps what was said, as a part of the history.
+//! Old chats from Claude Code, Codex and DeepSeek Harness: finding them, taking them in, and going on with one.
+//! `outside.mjs` reads their files and `brought.mjs` keeps what was said, as a part of the history.
 
 mod view;
 
@@ -19,7 +19,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 pub const FEATURE: Feature = Feature {
     id: "bringin",
     start: Some(Luma::count_old),
-    deeds: &[("bringin", "Old chats from Claude Code and Codex", "", Luma::list_old)],
+    deeds: &[("bringin", "Old chats from other programs", "", Luma::list_old)],
     over_box: Some(Luma::goes_on),
     dialog: Some((Luma::old_dialog, |this| this.parts.bringin.open = None)),
     phone: Some(Phone { told: |_, _| json!({ "gone": true }), act: Luma::old_for_phone }),
@@ -43,7 +43,7 @@ struct Here {
     refusals: bool,
 }
 
-/// A chat that Claude Code or Codex has.
+/// A chat that another program has.
 #[derive(Clone, Default, Deserialize)]
 #[serde(default)]
 struct Outside {
@@ -222,7 +222,11 @@ fn many(n: usize, what: &str) -> String {
 }
 
 fn program(source: &str) -> &'static str {
-    if source == "codex" { "Codex" } else { "Claude Code" }
+    match source {
+        "codex" => "Codex",
+        "deepseek-harness" => "DeepSeek Harness",
+        _ => "Claude Code",
+    }
 }
 
 /// A title as chats have them.
@@ -267,7 +271,7 @@ impl Luma {
         }
     }
 
-    /// Looks which chats Claude Code and Codex have. Until then nothing of them is read.
+    /// Looks which chats the other programs have. Until then nothing of them is read.
     fn look_outside(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let b = &mut self.parts.bringin;
         b.open = Some(Open::Look);
@@ -447,7 +451,7 @@ impl Luma {
     fn drop_old(&mut self, one: Option<Old>, cx: &mut Context<Self>) {
         let (title, text, yes) = match &one {
             Some(old) => ("Delete this old chat?", format!("\u{201c}{}\u{201d} is taken out of Luma, and search no longer finds it. The file of {} stays as it is.", short(&old.title), program(&old.source)), "Delete"),
-            None => ("Delete all old chats?", format!("{} are taken out of Luma, also from search and from the Refusals page. The files of Claude Code and Codex stay as they are.", many(self.parts.bringin.here.chats, "chat")), "Delete all"),
+            None => ("Delete all old chats?", format!("{} are taken out of Luma, also from search and from the Refusals page. The files of the other programs stay as they are.", many(self.parts.bringin.here.chats, "chat")), "Delete all"),
         };
         let chat = one.map(|old| old.chat);
         let act = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
@@ -475,6 +479,32 @@ impl Luma {
             });
         };
         self.confirm(title, text, yes, act, cx);
+    }
+
+    /// Lets the person say which folder here an old chat belongs to. All from the same one go along.
+    fn place_old(&mut self, chat: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let chat = chat.to_string();
+        let picked = cx.prompt_for_paths(PathPromptOptions { files: false, directories: true, multiple: false, prompt: None });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = picked.await else { return };
+            let Some(folder) = paths.first().map(|p| p.display().to_string()) else { return };
+            let _ = this.update_in(cx, |this, window, cx| this.placed_old(chat, &folder, window, cx));
+        })
+        .detach();
+    }
+
+    fn placed_old(&mut self, chat: String, folder: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.ask_old(json!({ "op": "brought_place", "chat": chat, "folder": folder }), window, cx, move |this, said, window, cx| match said {
+            Ok(_) => {
+                this.count_old(window, cx);
+                this.list_refusals(cx);
+                // The dialog may be closed by now, or show another one.
+                if matches!(&this.parts.bringin.open, Some(Open::Read(reading)) if reading.chat.chat == chat) {
+                    this.read_old(&chat, None, true, window, cx);
+                }
+            }
+            Err(why) => this.fail(why, window, cx),
+        });
     }
 
     /// Starts a chat in the same folder that goes on with this one.

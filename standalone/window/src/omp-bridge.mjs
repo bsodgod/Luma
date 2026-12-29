@@ -184,6 +184,28 @@ export function swap(from, to, rename = renameSync) {
     }
 }
 
+/**
+ * What another program's JSON file holds, inside of `settled`; null if it is damaged. One that is not there yet counts as
+ * well, for the other program may be the first to make it.
+ */
+export function jsonOf(file) {
+    const at = path.resolve(file);
+    for (let left = 5; ; left--) {
+        // Read while it is being written, it is only half there.
+        began?.delete(at);
+        if (!existsSync(file)) {
+            began?.set(at, Buffer.alloc(0));
+            return {};
+        }
+        try {
+            return JSON.parse(textOf(file).replace(/^\uFEFF/, ""));
+        } catch {
+            if (!left) return null;
+        }
+        wait(100);
+    }
+}
+
 /** What Windows' old code page has where Latin-1 has nothing. Node's own decoder for it leaves these signs out. */
 const SIGNS = "\u20AC\x81\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\x8D\u017D\x8F\x90\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\x9D\u017E\u0178";
 

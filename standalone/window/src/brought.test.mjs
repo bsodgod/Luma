@@ -1,4 +1,4 @@
-// Old chats from Claude Code and Codex, all of them made up: node --test src/brought.test.mjs
+// Old chats from Claude Code, Codex and DeepSeek Harness, all of them made up: node --test src/brought.test.mjs
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { appendFileSync, closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync, writeSync } from "node:fs";
@@ -42,7 +42,7 @@ async function world(work) {
     for (const name of ["open", "openSync", "readFile", "readFileSync", "createReadStream"]) { const real = fs[name]; fs[name] = (path, ...more) => { appendFileSync(log, name + " " + path + "\\n"); return real(path, ...more); }; }
     syncBuiltinESMExports();
     process.on("exit", () => appendFileSync(log, "memory " + process.resourceUsage().maxRSS + "\\n"));`);
-  const env = { ...process.env, USERPROFILE: home, HOME: home, CLAUDE_CONFIG_DIR: join(home, ".claude"), CODEX_HOME: join(home, ".codex") };
+  const env = { ...process.env, USERPROFILE: home, HOME: home, CLAUDE_CONFIG_DIR: join(home, ".claude"), CODEX_HOME: join(home, ".codex"), DSH_HOME: join(home, ".dsh") };
   const history = spawn(process.execPath, ["--import", pathToFileURL(spy).href, fileURLToPath(new URL("history.mjs", import.meta.url)), join(home, "history.db")], { stdio: ["pipe", "pipe", "ignore"], env });
   const waiting = new Map();
   let last = 0;
@@ -157,6 +157,93 @@ test("Codex: the same words in three forms are one message", async () => {
   const old = await read("codex", jsonl(wrote(1, "user", "<environment_context>SYSTEM</environment_context>"), wrote(1, "user", "Hello"), wrote(1, "assistant", "Hi."), wrote(2, "user", "Hello"), wrote(2, "assistant", "Hi.")));
   assert.deepEqual(old.map(t => [t.ask, t.reply]), [["Hello", "Hi."], ["Hello", "Hi."]]);
 });
+
+/** Lines as DeepSeek Harness writes them. */
+const dsh = (n, type, data) => ({ type, seq: n, time: Date.parse(time(n)), data });
+const dshHead = (id, more = {}) => ({ type: "session", version: 4, id, createdAt: Date.parse(time(0)), cwd: "D:\\work", isSeeded: false, delegationDepth: 0, ...more });
+const dshAsk = (n, words, kind = "user") => dsh(n, "user/message", { role: "user", id: `m${n}`, source: { kind }, content: text(words) });
+const dshSay = (n, ...content) => dsh(n, "assistant/message", { message: { role: "assistant", id: `m${n}`, source: { kind: "llm", provider: "deepseek", model: "deepseek-test" }, content } });
+const dshEnd = (n, kind) => dsh(n, "turn/end", { turn: n, reason: { kind } });
+
+test("DeepSeek Harness: only what was typed is a message, and hidden thinking stays behind", async () => {
+  const about = {};
+  const got = await read("deepseek-harness", jsonl(
+    dshHead("session-1"),
+    dsh(1, "session/title", { title: "first words", source: { kind: "fallback" } }),
+    dshAsk(2, "TIME", "time-context"),
+    dshAsk(2, "Fix the parser"),
+    dshSay(3, { type: "reasoning", text: "THOUGHT" }, ...text("I look at it."), { type: "tool-call", toolCallId: "t" }),
+    dsh(3, "tool/call", { callId: "t", name: "pwsh", arguments: JSON.stringify({ command: "cargo test\necho two", description: "Run" }) }),
+    dsh(3, "tool/result", { message: { role: "tool", content: text("RESULT") } }),
+    dshAsk(4, "SUMMARY", "compact-checkpoint"),
+    dshSay(4, ...text("It works now.")),
+    dshEnd(5, "completed"),
+    dsh(5, "session/title", { title: "Parser", source: { kind: "user" } }),
+    dsh(5, "session/title", { title: "Something else", source: { kind: "provider" } }),
+    dshAsk(6, "Go on"), dshEnd(7, "aborted"),
+    dshAsk(8, "And now?"), dshEnd(9, "error"),
+  ), about);
+  assert.deepEqual(got.map(t => [t.key, t.ask, t.reply, t.steps, t.status, t.model, t.at]), [
+    ["m2", "Fix the parser", "I look at it.\n\nIt works now.", ["pwsh cargo test"], "done", "deepseek-test", Date.parse(time(2))],
+    ["m6", "Go on", "", [], "stopped", "deepseek-test", Date.parse(time(6))],
+    ["m8", "And now?", "", [], "failed", "deepseek-test", Date.parse(time(8))],
+  ]);
+  assert.deepEqual([about.title, about.folder, about.id], ["Parser", "D:\\work", "session-1"]);
+  assert.doesNotMatch(JSON.stringify(got), /THOUGHT|RESULT|SUMMARY|TIME/);
+});
+
+test("DeepSeek Harness: its own chats and exported ones are found, packed or not, and each once", () => world(async ({ home, ask }) => {
+  const own = (id, name, body) => put(join(home, ".dsh", "sessions", "--D-work--", id, name), body);
+  const chat = (id, ...more) => [dshHead(id), dshAsk(1, `Ask ${id}`), dshSay(2, ...text("Yes.")), ...more];
+  own("a", "session.v3.jsonl", jsonl(...chat("a")));
+  // Each line that is added is packed by itself.
+  const newest = own("a", "session.v4.jsonl.zstd", Buffer.concat(chat("a", dshAsk(3, "More"), dshSay(4, ...text("Pelican."))).map(l => zstdCompressSync(Buffer.from(jsonl(l)))).concat(zstdCompressSync(Buffer.from(jsonl(dshAsk(5, "Cut off")))).subarray(0, 20))));
+  own("a~deleting-1", "session.v4.jsonl", jsonl(...chat("gone")));
+  own("h", "session.v4.jsonl", jsonl(dshHead("h", { origin: "subagent", delegationDepth: 1 }), dshAsk(1, "Help"), dshSay(2, ...text("Yes."))));
+  const sent = put(join(home, "Downloads", "dsh-session-b", "session.v4.jsonl"), jsonl(...chat("b")));
+  put(join(home, "Downloads", "dsh-session-b", "subagents", "x", "session.v4.jsonl"), jsonl(...chat("x")));
+  const other = put(join(home, "Downloads", "other", "session.v4.jsonl"), jsonl(...chat("c")));
+  const found = await ask("brought_look");
+  assert.deepEqual(found.map(c => [c.source, c.file, c.title]).sort(), [["deepseek-harness", newest, "Ask a"], ["deepseek-harness", sent, "Ask b"]].sort());
+  for (const { source, file } of found) await ask("brought_add", { source, file });
+  const { messages } = await ask("brought_read", { chat: "deepseek-harness:a" });
+  assert.deepEqual(messages.map(m => [m.prompt, m.reply]), [["Ask a", "Yes."], ["More", "Pelican."]]);
+  assert.ok((await ask("brought_look")).every(c => c.here === "all"));
+  await assert.rejects(ask("brought_add", { source: "deepseek-harness", file: other }));
+  await assert.rejects(ask("brought_add", { source: "deepseek-harness", file: join(home, "Downloads", "dsh-session-b", "notes.jsonl") }));
+}));
+
+test("a chat from another PC gets a folder here, and stays there when it is brought in again", () => world(async ({ home, folder, ask }) => {
+  const lines = (id, n) => [dshHead(id, { cwd: "Q:\\elsewhere" }), dshAsk(n, `Where does the heron nest ${id}?`), dshSay(n, ...text("By the lake."))];
+  const files = ["one", "two"].map((id, i) => put(join(home, "Downloads", `dsh-session-${id}`, "session.v4.jsonl"), jsonl(...lines(id, 10 + i))));
+  for (const file of files) await ask("brought_add", { source: "deepseek-harness", file });
+  await ask("brought_rule", { name: "models", on: true });
+  const search = () => ask("tool", { cwd: folder, name: "history_search", args: { query: "heron" } }), chat = "deepseek-harness:one";
+  assert.equal((await ask("brought_read", { chat })).gone, true);
+  assert.doesNotMatch(JSON.stringify(await search()), /heron nest/);
+  await assert.rejects(ask("brought_place", { chat, folder: join(home, "nowhere") }));
+  await ask("brought_place", { chat, folder });
+  assert.deepEqual((await ask("brought_list")).map(c => c.folder), [folder, folder]);
+  assert.equal((await ask("brought_read", { chat })).gone, false);
+  assert.match(JSON.stringify(await search()), /heron nest one.*heron nest two|heron nest two.*heron nest one/);
+  appendFileSync(files[0], jsonl(dshAsk(13, "And the stork?"), dshSay(14, ...text("On the roof."))));
+  await ask("brought_add", { source: "deepseek-harness", file: files[0] });
+  const { folder: now, turns } = await ask("brought_read", { chat });
+  assert.deepEqual([now, turns], [folder, 2]);
+}));
+
+test("old chats get the places in a search that nothing else takes", () => world(async ({ folder, ask, claude, say }) => {
+  const lines = Array.from({ length: 12 }, (_, n) => [asked(n, `Zebra ${n}?`, { cwd: folder }), answered(n, text("Here."))]).flat();
+  await ask("brought_add", { source: "claude-code", file: claude("one", jsonl(...lines)) });
+  await ask("brought_rule", { name: "models", on: true });
+  const count = async limit => {
+    const said = await ask("tool", { cwd: folder, name: "history_search", args: { query: "zebra", limit } });
+    return ["turn", "brought"].map(kind => said.match(new RegExp(`^\\[${kind}:`, "gm"))?.length ?? 0);
+  };
+  assert.deepEqual([await count(6), await count(1)], [[0, 6], [0, 1]]);
+  for (let n = 0; n < 8; n++) await say(`c${n}`, `Zebra now ${n}?`, "There.");
+  assert.deepEqual([await count(6), await count(1), await count(9)], [[4, 2], [1, 0], [6, 3]]);
+}));
 
 test("a step is one line", () => {
   assert.equal(step("Edit", { file_path: "a.rs", old_string: "x" }), "Edit a.rs");

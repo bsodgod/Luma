@@ -531,8 +531,10 @@ const OPS = {
       // The index has only the first part of a long note, and none of a template.
       return part(vault && !isAway(vault) && noteNow(vault, ref.slice(5)) || read(project, ref) || `There is no ${ref}.`, ref, Number(n)) + right;
     }
-    const most = Math.min(Math.max(Math.trunc(Number(args.limit)) || 10, 1), 30), more = PARTS.flatMap(p => p.search?.(project, args.query, Math.floor(most / 3)) ?? []);
-    const hits = [...search(project, args.query, most - more.length, PASSED), ...more], words = wordsOf(args.query);
+    const most = Math.min(Math.max(Math.trunc(Number(args.limit)) || 10, 1), 30), own = search(project, args.query, most, PASSED);
+    // Old chats always have a third of the places, and those that are left over.
+    const more = PARTS.flatMap(p => p.search?.(project, args.query, Math.max(Math.floor(most / 3), most - own.length)) ?? []).slice(0, most);
+    const hits = [...own.slice(0, most - more.length), ...more], words = wordsOf(args.query);
     const lines = hits.flatMap(h => {
       const old = struck.row(project, h.ref);
       return old && !old.now ? [] : [`[${h.ref}] ${redact(h.title).replace(/\s+/g, " ")}\n${old ? struck.instead(old) : near(redact(h.text), words)}`];

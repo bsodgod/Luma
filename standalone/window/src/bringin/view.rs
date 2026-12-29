@@ -60,7 +60,7 @@ impl Luma {
             Some(work) => self.work_row(work, cx),
             None => {
                 let look = button("old-look", "Look for chats…").outline().on_click(cx.listener(|this, _, window, cx| this.look_outside(window, cx)));
-                setting("Bring in chats from Claude Code and Codex", "Copies what was said there, to search it here and to go on with it. Nothing is read before you look.", look)
+                setting("Bring in chats from other programs", "From Claude Code, Codex and DeepSeek Harness. Copies what was said there, to search it here and to go on with it. Nothing is read before you look.", look)
             }
         };
         if b.here.chats == 0 {
@@ -109,7 +109,7 @@ impl Luma {
 
     fn look_form(&self, cx: &mut Context<Self>) -> AnyElement {
         let b = &self.parts.bringin;
-        let title = "Bring in chats from Claude Code and Codex";
+        let title = "Bring in chats from other programs";
         if let Some(work) = &b.work {
             let content = body("old-work").child(self.work_row(work, cx)).child(small().child("You can close this and go on working. The Share page shows how far it is."));
             return self.modal(620., title, "", content, foot().justify_end().child(self.cancel("Close", cx)), cx);
@@ -118,7 +118,7 @@ impl Luma {
         let content = match &b.outside {
             None => inside.child(waiting("Looking for chats")),
             Some(Err(why)) => inside.child(div().py_4().text_color(rgb(BAD)).child(why.clone())),
-            Some(Ok(all)) if all.is_empty() => inside.child(empty("No chats were found. Claude Code and Codex keep them in the folders .claude and .codex of your account.")),
+            Some(Ok(all)) if all.is_empty() => inside.child(empty("No chats were found. Claude Code, Codex and DeepSeek Harness keep them in the folders .claude, .codex and .dsh of your account. One that DeepSeek Harness exported has to be unpacked in Downloads.")),
             Some(Ok(_)) => inside.child(self.look_tools(cx)).child(self.look_all(cx)).child(self.look_lines(cx)),
         };
         let bytes = b.picked.iter().filter_map(|i| b.all().get(*i)).map(|c| c.size).sum();
@@ -137,7 +137,7 @@ impl Luma {
     /// The field to search with, and whose chats are shown.
     fn look_tools(&self, cx: &mut Context<Self>) -> Div {
         let b = &self.parts.bringin;
-        let of = [("", "All"), ("claude-code", "Claude Code"), ("codex", "Codex")].map(|(source, name)| {
+        let of = [("", "All"), ("claude-code", "Claude Code"), ("codex", "Codex"), ("deepseek-harness", "DeepSeek")].map(|(source, name)| {
             part(SharedString::from(format!("of-{source}")), name, b.source == source).on_click(cx.listener(move |this, _, _, cx| {
                 this.parts.bringin.source = source;
                 this.sift(cx);
@@ -273,7 +273,7 @@ impl Luma {
         };
         let content = col().flex_1().min_h_0().px(px(18.)).py_3().gap_2().children((!nothing).then(|| div().flex_none().child(Input::new(&b.seek).bg(rgb(INSET))))).child(list);
         let more = button("old-more", if nothing { "Look for chats…" } else { "Bring in more…" }).map(|b| if nothing { b.primary() } else { b.outline() }).on_click(cx.listener(|this, _, window, cx| this.look_outside(window, cx)));
-        self.modal(680., "Old chats", "Brought in from Claude Code and Codex.", content, foot().justify_end().child(self.cancel("Close", cx)).child(more), cx)
+        self.modal(680., "Old chats", "Brought in from other programs.", content, foot().justify_end().child(self.cancel("Close", cx)).child(more), cx)
     }
 
     fn read_form(&self, reading: &Reading, cx: &mut Context<Self>) -> AnyElement {
@@ -298,13 +298,16 @@ impl Luma {
             .children(reading.messages.iter().map(|m| self.old_message(m, cx)))
             .children(later);
         let (gone, busy, all) = (old.gone, self.parts.bringin.work.is_some(), old.clone());
-        let on = button("old-go-on", "Go on here").primary().disabled(gone).on_click(cx.listener(move |this, _, window, cx| this.go_on_here(&all, window, cx)));
+        let on = button("old-go-on", "Go on here").primary().on_click(cx.listener(move |this, _, window, cx| this.go_on_here(&all, window, cx)));
+        let chat = old.chat.clone();
+        let place = button("old-place", "Choose its folder…").primary().on_click(cx.listener(move |this, _, window, cx| this.place_old(&chat, window, cx)));
+        let on = if gone { place } else { on };
         let all = old.clone();
         let drop = button("old-drop", "Delete…").ghost().disabled(busy).on_click(cx.listener(move |this, _, _, cx| this.drop_old(Some(all.clone()), cx)));
         let list = button("old-back", "All old chats").outline().on_click(cx.listener(|this, _, window, cx| this.back_to_old(window, cx)));
         // In a narrow window the buttons need the line, and only what cannot be done is worth another one.
         let narrow = Room::now().icons();
-        let why = if gone { "Its folder is not there now, so no chat can go on in it." } else { "A new chat in the same folder. The model gets the end of this one." };
+        let why = if gone { "Its folder is not on this PC. Choose the one to go on in. Old chats from the same folder go along." } else { "A new chat in the same folder. The model gets the end of this one." };
         let why = (gone || !narrow).then(|| small().map(|d| if narrow { d.w_full() } else { d.flex_1().min_w(px(180.)) }).child(why));
         let foot = foot().flex_wrap().justify_end().children(why).child(drop).child(list).child(self.cancel("Close", cx)).child(on);
         self.modal(820., old.title.clone(), about(old), texts, foot, cx)

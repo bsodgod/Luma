@@ -3,6 +3,9 @@
 mcp:
   # A project's MCP servers are programs, and would start before the person has said anything.
   enableProjectConfig: false
+context:
+  # A chat that is open gets the tools of a server that was just added. Otherwise OMP waits until its cache of the chat is cold.
+  applyToolChangesImmediately: true
 retry:
   # OMP can go on with another model when one fails. It may do that at a limit, but never because a model refused.
   fallbackOn: usage-limit

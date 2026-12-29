@@ -596,6 +596,7 @@ impl Luma {
                     this.sync_swarm(window, cx);
                     this.sync_notes(window, cx);
                     this.sync_mcps(window, cx);
+                    cx.background_spawn(async { hub::pass_on_servers() }).detach();
                     this.sync_usage(window, cx);
                     this.sync_settings(window, cx);
                     this.sync_share(window, cx);

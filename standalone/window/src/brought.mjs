@@ -1,4 +1,4 @@
-// Old chats from Claude Code and Codex, as a part of the history (history.mjs) and in the same file. They have tables of
+// Old chats from Claude Code, Codex and DeepSeek Harness, as a part of the history (history.mjs) and in the same file. They have tables of
 // their own: what counts the person's messages does not see them, and models find them only if the person allows it.
 import { statSync, statfsSync } from "node:fs";
 import { basename, dirname, parse, resolve } from "node:path";
@@ -17,7 +17,7 @@ const LAST = 20, ROOM = 12_000;
 const MOST = { ask: 200_000, reply: 400_000, step: 300 };
 /** What stands where a refused message was. */
 const LEFT_OUT = "[A message is left out here, because a model refused it.]";
-const NAMES = { "claude-code": "Claude Code", codex: "Codex" };
+const NAMES = { "claude-code": "Claude Code", codex: "Codex", "deepseek-harness": "DeepSeek Harness" };
 
 const typed = query => [...new Set(String(query).toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [])].slice(0, 12);
 /** The start of a text, and its end. An emoji is two signs, and half of one is none. */
@@ -147,7 +147,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS brought_words USING fts5(title, body, tokeniz
       });
       for await (const t of turns(source, path, about)) {
         if (!chat) {
-          const id = `${source}:${about.id ?? basename(path).replace(/\.jsonl(\.zst)?$/, "")}`, folder = about.folder ?? "";
+          const id = `${source}:${about.id ?? basename(path).replace(/\.jsonl(\.zstd?)?$/, "")}`, folder = about.folder ?? "";
           // Its folder may have another place by now, which the file does not know.
           const now = one("SELECT folder, project FROM brought_chats WHERE chat=?", id) ?? { folder, project: await projectIn(folder) };
           chat = { chat: id, source, ...now, last: about.last ?? written };
@@ -197,6 +197,20 @@ CREATE VIRTUAL TABLE IF NOT EXISTS brought_words USING fts5(title, body, tokeniz
       const at = turn ? one("SELECT count(*) AS n FROM brought WHERE chat=? AND nth<(SELECT nth FROM brought WHERE id=?)", chat, turn).n : (from ?? c.turns - most);
       const first = Math.max(0, Math.min(at, c.turns - 1)), messages = all("SELECT id, ts, model, prompt, reply, tools, status FROM brought WHERE chat=? ORDER BY nth LIMIT ? OFFSET ?", chat, most, first);
       return { ...told(c), gone: await gone(c.folder), from: first, messages };
+    },
+    /** The person says which folder a chat belongs to here, as when it comes from another PC. All from the same one go along,
+     * with what was refused in them and what the person struck. */
+    async brought_place({ chat, folder }) {
+      const c = one("SELECT folder FROM brought_chats WHERE chat=?", chat);
+      if (!c || (await gone(folder))) throw new Error(c ? "This folder is not there." : "This chat is no longer among the old ones.");
+      const project = projectOf(folder);
+      together(() => {
+        for (const { chat, project: old } of all("SELECT chat, project FROM brought_chats WHERE lower(folder)=lower(?)", c.folder)) {
+          run("UPDATE refusals SET project=? WHERE turn IN (SELECT -id FROM brought WHERE chat=?)", project, chat);
+          run("UPDATE OR REPLACE struck SET project=? WHERE project=? AND ref IN (SELECT 'brought:' || id FROM brought WHERE chat=?)", project, old, chat);
+          run("UPDATE brought_chats SET folder=?, project=? WHERE chat=?", folder, project, chat);
+        }
+      });
     },
     /** Takes one chat out again, or everything, and then nothing more comes in. */
     brought_drop({ chat }) {

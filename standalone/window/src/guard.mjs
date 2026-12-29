@@ -162,6 +162,79 @@ async function lookers(pi, mode) {
 }
 
 /**
+ * Has the first message wait for the MCP servers. OMP itself waits 1.5 seconds and then sends it without the tools of
+ * those that are not there yet, and one that npx or uvx starts takes longer.
+ */
+function late(MCPManager) {
+    let told = false;
+    return async (ctx) => {
+        const all = MCPManager.instance();
+        if (told || !all?.waitForPendingConnections) return;
+        let timer;
+        const over = await Promise.race([all.waitForPendingConnections(), new Promise((done) => { timer = setTimeout(done, WAIT(), true); })]).catch(() => {});
+        clearTimeout(timer);
+        if (over !== true) return;
+        const names = all.listServers().filter((server) => server.status === "connecting").map((server) => server.name);
+        if (!names.length) return;
+        // Once is enough: the next message does not wait again for one that hangs.
+        told = true;
+        ctx.ui.notify(`Still starting: ${names.join(", ")}. This answer goes on without the tools of ${names.length > 1 ? "these MCP servers" : "this MCP server"}.`, "warning");
+    };
+}
+
+/**
+ * Has a chat that is open take the servers that were added, changed or switched off on the MCPs page since it started.
+ * The window writes the list, and OMP reads it only once by itself.
+ */
+async function renewed() {
+    const { AgentSession: { prototype } } = await omp("session/agent-session"), usual = prototype.startPendingMCPDiscovery, SESSION = Symbol.for("luma.session");
+    if (typeof usual !== "function" || typeof prototype.reloadMCPServers !== "function") throw new Error("it has moved");
+    // OMP calls this before each message, and the first to do so is the main model's session, not an agent's.
+    prototype.startPendingMCPDiscovery = function () {
+        globalThis[SESSION] ??= this;
+        return usual.call(this);
+    };
+    const { MCPManager } = await omp("mcp/manager");
+    // The second is written by "Restart servers".
+    const [list, again] = [".mcp.json", "mcp-again"].map((name) => () => { try { return readFileSync(join(import.meta.dirname, name), "utf8"); } catch { return ""; } });
+    let had = list(), last = again();
+    return async (ctx) => {
+        const now = list(), press = again(), session = globalThis[SESSION], all = press !== last;
+        if (!session || !all && (!now || now === had)) return;
+        [had, last] = [now, press];
+        // A reload alone leaves those that run as they are.
+        const stopped = all ? Promise.resolve(MCPManager.instance()?.disconnectAll?.()).catch(() => {}) : Promise.resolve();
+        const done = stopped.then(() => session.reloadMCPServers()).then(() => true, (error) => { ctx.ui.notify(`Your changes to the MCP servers did not reach this chat. A new one has them. It said: ${redact(error.message)}`, "warning"); });
+        let timer;
+        await Promise.race([done, new Promise((over) => { timer = setTimeout(over, WAIT()); })]);
+        clearTimeout(timer);
+    };
+}
+
+/** How long a message waits for MCP servers, in milliseconds. */
+const WAIT = () => Number(process.env.LUMA_MCP_WAIT) || 15000;
+
+/**
+ * Tells the person of an MCP server that did not start. OMP only shows that in its own window, and the model just lacks
+ * the tools. Each failure is told once.
+ */
+async function fallen() {
+    const { MCPManager } = await omp("mcp/manager"), told = new Map();
+    if (!MCPManager.prototype.listServers) throw new Error("it has moved");
+    const wait = late(MCPManager);
+    return async (ctx, first) => {
+        if (first) await wait(ctx);
+        for (const { name, status, error } of MCPManager.instance()?.listServers() ?? []) {
+            if (status === "connected") told.delete(name);
+            if (status !== "disconnected" || !error || told.get(name) === error) continue;
+            told.set(name, error);
+            const why = redact(error).replace(/\s+/g, " ").trim(), what = name === "luma" ? "Luma's Vault" : `The MCP server ${name}`;
+            ctx.ui.notify(`${what} did not start, so this chat goes on without its tools. It said: ${why.length > 300 ? `${why.slice(0, 300)}…` : why}`, "warning");
+        }
+    };
+}
+
+/**
  * Brings back the person's own OMP folder. OMP reads it with the same reader (`native`) that takes in a project's
  * `.omp` folder, and their servers with the one that takes in a project's `ssh.json`, so `omp.rs` switches both off.
  * Here they run under other names and are shown a folder that is not there in place of the project. Extensions, hooks
@@ -561,6 +634,11 @@ export default async function (pi) {
         for (const when of ["turn_start", "tool_call"]) pi.on(when, (_, ctx) => { if (ctx.agent.kind === "main") looks.allow(); });
         for (const when of ["before_agent_start", "turn_start"]) pi.on(when, (_, ctx) => { if (ctx.agent.kind === "main") looks.tell(ctx); });
     }
+    const tell = await fallen().catch((error) => void notes.push(`This OMP is newer than Luma knows. You are not told when an MCP server does not start: ${error.message}`));
+    const renew = await renewed().catch((error) => void notes.push(`This OMP is newer than Luma knows. Changes to your MCP servers only reach new chats: ${error.message}`));
+    if (renew) pi.on("before_agent_start", async (_, ctx) => { if (ctx.agent.kind === "main") await renew(ctx); });
+    // One that needs long to fail is told of with the next step.
+    if (tell) for (const when of ["before_agent_start", "turn_start"]) pi.on(when, async (_, ctx) => { if (ctx.agent.kind === "main") await tell(ctx, when === "before_agent_start"); });
     if (mode !== "full") pi.on("tool_call", async (event, ctx) => {
         const reason = refused(event, ctx);
         if (reason) return { block: true, reason };
