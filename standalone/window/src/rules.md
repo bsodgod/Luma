@@ -15,7 +15,7 @@ The person can choose a model for each kind of task on Luma's Routing page, and 
 
 ## Programs
 
-`read` with `game.exe:overview`, `game.exe:main` or another function shows a program's code through IDA, Ghidra or Binary Ninja. In Ask mode the person is asked first, once for each file, so just try it. If it says that analysis is disabled, it is off for this chat: read the bare path, and do not change settings.
+`read` with `demo.exe:overview`, `demo.exe:main` or another function shows a program's code through IDA, Ghidra or Binary Ninja. In Ask mode the person is asked first, once for each file, so just try it. If it says that analysis is disabled, it is off for this chat: read the bare path, and do not change settings.
 
 ## Vault
 

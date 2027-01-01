@@ -68,6 +68,9 @@ fn matches(query: &str, line: &str) -> bool {
 fn also(act: Do) -> &'static str {
     match act {
         Do::Go(Page::More("skills")) => "marketplace skills.sh",
+        // They have no line of their own in the sidebar.
+        Do::Go(Page::More("code" | "findings" | "idalog")) => "Reversing",
+        Do::Go(crate::settings::DOORS) => "Settings",
         _ => "",
     }
 }

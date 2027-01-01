@@ -1094,7 +1094,7 @@ mod tests {
     #[test]
     fn a_finding_says_what_it_can_be_used_for() {
         let made = |more: Value| {
-            let mut f = json!({ "name": "Update", "claim": "Runs.", "kind": "function", "status": "checked", "doubt": false, "program": "game.exe", "version": "1.0", "sum": "3f2a9c01b7de", "rva": "0x1000", "base": true });
+            let mut f = json!({ "name": "Update", "claim": "Runs.", "kind": "function", "status": "checked", "doubt": false, "program": "demo.exe", "version": "1.0", "sum": "3f2a9c01b7de", "rva": "0x1000", "base": true });
             f.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
             finding(&f)
         };

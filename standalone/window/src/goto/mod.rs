@@ -375,13 +375,13 @@ fn record(here: &Here) -> String {
     all.join("\n")
 }
 
-/// What to do if no program is open in IDA, and whether that is done on the page Doors. `ever`: one was open before.
+/// What to do if no program is open in IDA, and whether that is done under Settings, Doors. `ever`: one was open before.
 fn closed(there: There, name: &str, ever: bool) -> (String, bool) {
-    let doors = |what: &str| (format!("Luma cannot reach IDA yet. Press {what} next to IDA on the page Doors, then start IDA again."), true);
+    let doors = |what: &str| (format!("Luma cannot reach IDA yet. Press {what} next to IDA under Settings, Doors, then start IDA again."), true);
     match there {
         There::No => doors("Install"),
         There::Old => doors("Update"),
-        There::Nowhere => ("IDA was not started on this PC yet. Start it once, then press Install next to IDA on the page Doors.".into(), false),
+        There::Nowhere => ("IDA was not started on this PC yet. Start it once, then press Install next to IDA under Settings, Doors.".into(), false),
         There::Yes => {
             let again = if ever { "" } else { " If IDA is open already, start it again once: only then is Luma's plugin in it." };
             (format!("No program is open in IDA. Open {} there, then click again.{again}", if name.is_empty() { "yours" } else { name }), false)
@@ -862,17 +862,17 @@ mod tests {
     use std::collections::HashSet;
 
     fn at(ea: u64) -> Here {
-        Here { program: "game.exe".into(), database: "D:\\work\\game.exe.i64".into(), sum: "3f2a9c01b7de".into(), base: 0x140000000, end: 0x148000000, ea, name: "TakeDamage".into(), start: 0x1401A2B30, line: "mov eax, [rcx+1A0h]".into(), ..Default::default() }
+        Here { program: "demo.exe".into(), database: "D:\\work\\demo.exe.i64".into(), sum: "3f2a9c01b7de".into(), base: 0x140000000, end: 0x148000000, ea, name: "TakeAmount".into(), start: 0x1401A2B30, line: "mov eax, [rcx+1A0h]".into(), ..Default::default() }
     }
 
     #[test]
     fn a_model_is_told_where_the_cursor_stands() {
-        let all = "The cursor in IDA stands at 0x1401A2B44, in TakeDamage, which starts at 0x1401A2B30.\n- Program: game.exe\n- SHA-256 of the program begins with: 3f2a9c01b7de\n- Image base: 0x140000000, so it is 0x1A2B44 from there\n- Database: game.exe.i64\n- The line there: mov eax, [rcx+1A0h]";
+        let all = "The cursor in IDA stands at 0x1401A2B44, in TakeAmount, which starts at 0x1401A2B30.\n- Program: demo.exe\n- SHA-256 of the program begins with: 3f2a9c01b7de\n- Image base: 0x140000000, so it is 0x1A2B44 from there\n- Database: demo.exe.i64\n- The line there: mov eax, [rcx+1A0h]";
         assert_eq!(record(&at(0x1401A2B44)), all);
         let bare = Here { name: String::new(), sum: String::new(), line: String::new(), ..at(0x140000010) };
-        assert_eq!(record(&bare), "The cursor in IDA stands at 0x140000010, outside of any function.\n- Program: game.exe\n- Image base: 0x140000000, so it is 0x10 from there\n- Database: game.exe.i64");
-        assert_eq!([stands(&at(0x1401A2B44)), stands(&bare), stands(&at(u64::MAX))], ["TakeDamage, 0x1401A2B44 in game.exe", "0x140000010 in game.exe", "game.exe"]);
-        assert!(record(&at(u64::MAX)).starts_with("The cursor in IDA stands at no address now.\n- Program: game.exe\n"));
+        assert_eq!(record(&bare), "The cursor in IDA stands at 0x140000010, outside of any function.\n- Program: demo.exe\n- Image base: 0x140000000, so it is 0x10 from there\n- Database: demo.exe.i64");
+        assert_eq!([stands(&at(0x1401A2B44)), stands(&bare), stands(&at(u64::MAX))], ["TakeAmount, 0x1401A2B44 in demo.exe", "0x140000010 in demo.exe", "demo.exe"]);
+        assert!(record(&at(u64::MAX)).starts_with("The cursor in IDA stands at no address now.\n- Program: demo.exe\n"));
     }
 
     /// Not one from the person's own folder.
@@ -885,24 +885,24 @@ mod tests {
         let mut goto = empty();
         goto.hear(serde_json::from_value(json!({
             "findings": [
-                { "id": 1, "name": "TakeDamage", "program": "Game.exe", "build": "1.0.3 3f2a9c01b7de", "rva": "00000000001a2b30", "base_known": 1 },
-                { "id": 2, "name": "TakeDamage", "program": "Game.exe", "build": "1.0.4", "rva": "00000001401a3000", "base_known": 0 },
-                { "id": 3, "name": "Lowers the health", "program": "tool.exe", "build": "", "rva": "0000000000002000", "base_known": 1 },
+                { "id": 1, "name": "TakeAmount", "program": "Demo.exe", "build": "1.0.3 3f2a9c01b7de", "rva": "00000000001a2b30", "base_known": 1 },
+                { "id": 2, "name": "TakeAmount", "program": "Demo.exe", "build": "1.0.4", "rva": "00000001401a3000", "base_known": 0 },
+                { "id": 3, "name": "Lowers the credit", "program": "tool.exe", "build": "", "rva": "0000000000002000", "base_known": 1 },
             ],
-            "changes": [{ "name": "CPlayer::Heal", "ea": "sub_1401A4000", "file": "D:/work/game.exe.i64", "base": "" }, { "name": "Bad", "ea": "x", "file": "", "base": "" }],
+            "changes": [{ "name": "CReader::Fill", "ea": "sub_1401A4000", "file": "D:/work/demo.exe.i64", "base": "" }, { "name": "Bad", "ea": "x", "file": "", "base": "" }],
         })).unwrap());
         let names = &goto.known.names;
-        assert_eq!((names.len(), names["TakeDamage"].len(), names["CPlayer::Heal"][0].program.as_str()), (2, 2, "game.exe"));
-        let points: HashSet<_> = [("game.exe", 0x1A2B30), ("", 0x1401A3000), ("tool.exe", 0x2000), ("", 0x1401A4000)].map(|(p, n)| (p.to_string(), n)).into();
-        assert_eq!((&*goto.known.points, &**goto.known.programs), (&points, &["Game.exe".to_string(), "tool.exe".into()][..]));
-        assert_eq!([hint(&names["TakeDamage"]), hint(&[Place::from("chat:x".into())])], ["TakeDamage in Game.exe. Click to show it in IDA.", "Click to show it in IDA."]);
+        assert_eq!((names.len(), names["TakeAmount"].len(), names["CReader::Fill"][0].program.as_str()), (2, 2, "demo.exe"));
+        let points: HashSet<_> = [("demo.exe", 0x1A2B30), ("", 0x1401A3000), ("tool.exe", 0x2000), ("", 0x1401A4000)].map(|(p, n)| (p.to_string(), n)).into();
+        assert_eq!((&*goto.known.points, &**goto.known.programs), (&points, &["Demo.exe".to_string(), "tool.exe".into()][..]));
+        assert_eq!([hint(&names["TakeAmount"]), hint(&[Place::from("chat:x".into())])], ["TakeAmount in Demo.exe. Click to show it in IDA.", "Click to show it in IDA."]);
     }
 
     #[test]
     fn a_chat_learns_what_it_is_about() {
         let mut goto = empty();
         let learn = |goto: &mut Goto, chat: &str, file: &str| goto.learn(chat, false, Prog::named(file, None));
-        assert!(learn(&mut goto, "one", "d:/work/GAME.exe") && !learn(&mut goto, "one", "d:/work/GAME.exe"));
+        assert!(learn(&mut goto, "one", "d:/work/DEMO.exe") && !learn(&mut goto, "one", "d:/work/DEMO.exe"));
         // Nothing says yet where its addresses lie.
         assert_eq!(goto.known_in("one").progs, []);
         goto.open = vec![at(0)];
@@ -913,7 +913,7 @@ mod tests {
         assert!(goto.saw() && !goto.saw());
         assert_eq!((goto.kept.now.seen.len(), goto.progs("one").len()), (2, 1));
         // A name without its folder may be that one or another, so it counts by itself.
-        assert!(learn(&mut goto, "one", "game.exe.i64") && !learn(&mut goto, "one", "GAME.exe.i64"));
+        assert!(learn(&mut goto, "one", "demo.exe.i64") && !learn(&mut goto, "one", "DEMO.exe.i64"));
         assert_eq!(goto.progs("one").len(), 2);
         assert!((0..40).all(|i| learn(&mut goto, "one", &format!("d:/{i}.exe"))));
         assert_eq!(goto.progs("one").len(), EACH);
@@ -928,22 +928,22 @@ mod tests {
     #[test]
     fn a_finding_gets_the_checksum_of_what_its_chat_works_on() {
         let mut goto = empty();
-        let new = Here { sum: "9be1c07a52d3".into(), database: "D:\\new\\game.exe.i64".into(), ..at(0) };
+        let new = Here { sum: "9be1c07a52d3".into(), database: "D:\\new\\demo.exe.i64".into(), ..at(0) };
         goto.open = vec![new.clone(), at(0)];
         goto.saw();
         // Others may be open too, but this chat looked at none of them.
-        assert_eq!(goto.sum_of("one", "game.exe", None), None);
+        assert_eq!(goto.sum_of("one", "demo.exe", None), None);
         goto.learn("one", false, at(0).prog());
-        assert_eq!(["game.exe", "GAME.EXE", "tool.exe", ""].map(|name| goto.sum_of("one", name, Some(0x140000000))), [Some("3f2a9c01b7de"), Some("3f2a9c01b7de"), None, None]);
+        assert_eq!(["demo.exe", "DEMO.EXE", "tool.exe", ""].map(|name| goto.sum_of("one", name, Some(0x140000000))), [Some("3f2a9c01b7de"), Some("3f2a9c01b7de"), None, None]);
         // It read the address from another database.
-        assert_eq!((goto.sum_of("one", "game.exe", Some(0x400000)), goto.sum_of("one", "game.exe", None)), (None, Some("3f2a9c01b7de")));
+        assert_eq!((goto.sum_of("one", "demo.exe", Some(0x400000)), goto.sum_of("one", "demo.exe", None)), (None, Some("3f2a9c01b7de")));
         // It works on two builds, so its name does not tell which one is meant.
         goto.learn("one", false, new.prog());
-        assert_eq!(goto.sum_of("one", "game.exe", Some(0x140000000)), None);
+        assert_eq!(goto.sum_of("one", "demo.exe", Some(0x140000000)), None);
         // One that is not open any more could have been renewed.
         goto.learn("two", false, at(0).prog());
         goto.open = vec![new];
-        assert_eq!(goto.sum_of("two", "game.exe", None), None);
+        assert_eq!(goto.sum_of("two", "demo.exe", None), None);
     }
 
     #[test]
@@ -952,22 +952,22 @@ mod tests {
         goto.open = vec![at(0)];
         goto.saw();
         goto.learn("one", false, Prog::named("d:/tool.exe.i64", None));
-        goto.hear(serde_json::from_value(json!({ "chats": [{ "chat": "one", "file": "D:/work/game.exe.i64", "base": "" }, { "chat": "one", "file": "D:/tool.exe.i64", "base": "0x400000" }] })).unwrap());
+        goto.hear(serde_json::from_value(json!({ "chats": [{ "chat": "one", "file": "D:/work/demo.exe.i64", "base": "" }, { "chat": "one", "file": "D:/tool.exe.i64", "base": "0x400000" }] })).unwrap());
         let all = goto.progs("one");
-        assert_eq!(all.iter().map(|p| (&*p.program, &*p.sum, p.base)).collect::<Vec<_>>(), [("tool.exe", "", 0x400000), ("game.exe", "3f2a9c01b7de", 0x140000000)]);
+        assert_eq!(all.iter().map(|p| (&*p.program, &*p.sum, p.base)).collect::<Vec<_>>(), [("tool.exe", "", 0x400000), ("demo.exe", "3f2a9c01b7de", 0x140000000)]);
     }
 
     #[test]
     fn a_program_that_was_renewed_at_its_path_is_another_one() {
         let (mut goto, new) = (empty(), Here { sum: "9be1c07a52d3".into(), ..at(0) });
-        goto.learn("old", false, Prog::named("d:/work/game.exe.i64", None));
+        goto.learn("old", false, Prog::named("d:/work/demo.exe.i64", None));
         goto.open = vec![at(0)];
         assert!(goto.saw() && !goto.open[0].anew);
-        goto.learn("before", false, Prog::named("d:/work/game.exe.i64", None));
+        goto.learn("before", false, Prog::named("d:/work/demo.exe.i64", None));
         goto.open = vec![new.clone()];
         assert!(goto.saw() && goto.open[0].anew && !goto.saw());
         // Those from before stay with the old one, and which one another means nobody knows.
-        goto.learn("after", false, Prog::named("d:/work/game.exe.i64", None));
+        goto.learn("after", false, Prog::named("d:/work/demo.exe.i64", None));
         assert_eq!(["old", "before", "after"].map(|chat| goto.progs(chat)[0].sum.clone()), ["3f2a9c01b7de", "3f2a9c01b7de", ""]);
         // What a chat works with now is the one that is open.
         assert!(goto.learn("before", false, new.prog()));
@@ -980,16 +980,16 @@ mod tests {
         goto.open = vec![at(0), Here { database: "D:\\tool.exe.i64".into(), program: "tool.exe".into(), sum: "9be1c07a52d3".into(), ..at(0) }];
         goto.saw();
         goto.hear(serde_json::from_value(json!({
-            "findings": [{ "id": 1, "name": "TakeDamage", "program": "tool.exe", "build": "1.0 9be1c07a52d3", "rva": "1a2b30", "base_known": 1 }, { "id": 2, "name": "Heal", "program": "game.exe", "build": "1.0.3 3f2a9c01b7de", "rva": "1a4000", "base_known": 1 }],
-            "changes": [{ "name": "TakeDamage", "ea": "0x1401A3000", "file": "D:/work/game.exe.i64", "base": "0x140000000" }],
+            "findings": [{ "id": 1, "name": "TakeAmount", "program": "tool.exe", "build": "1.0 9be1c07a52d3", "rva": "1a2b30", "base_known": 1 }, { "id": 2, "name": "Fill", "program": "demo.exe", "build": "1.0.3 3f2a9c01b7de", "rva": "1a4000", "base_known": 1 }],
+            "changes": [{ "name": "TakeAmount", "ea": "0x1401A3000", "file": "D:/work/demo.exe.i64", "base": "0x140000000" }],
         })).unwrap());
         let shown = |ea: &str, offset: &str, file: &str| goto.changed("title", ea, offset, file, "one").into_iter().map(|p| (p.program.clone(), p.number(), p.about)).collect::<Vec<_>>();
         let place = |program: &str, at: u64, about: &str| (program.to_string(), at, about.to_string());
-        assert_eq!(shown("0x1401A2B30", "0x1A2B30", "d:/work/game.exe.i64"), [place("game.exe", 0x1401A2B30, "db:d:/work/game.exe.i64")]);
+        assert_eq!(shown("0x1401A2B30", "0x1A2B30", "d:/work/demo.exe.i64"), [place("demo.exe", 0x1401A2B30, "db:d:/work/demo.exe.i64")]);
         // A name stands for the place that it has in this one only, also if just a finding knows it.
-        assert_eq!(shown("TakeDamage", "", "d:/work/game.exe.i64"), [place("game.exe", 0x1401A3000, "db:D:/work/game.exe.i64")]);
-        assert_eq!(shown("Heal", "", "d:/work/game.exe.i64"), [place("game.exe", 0x1A4000, "build:game.exe 1.0.3 3f2a9c01b7de")]);
-        assert_eq!([shown("Heal", "", "d:/tool.exe.i64"), shown("Heal", "", "d:/other.exe.i64"), shown("Heal", "", "the open database of ida"), shown("x", "", "")], [vec![], vec![], vec![], vec![]]);
+        assert_eq!(shown("TakeAmount", "", "d:/work/demo.exe.i64"), [place("demo.exe", 0x1401A3000, "db:D:/work/demo.exe.i64")]);
+        assert_eq!(shown("Fill", "", "d:/work/demo.exe.i64"), [place("demo.exe", 0x1A4000, "build:demo.exe 1.0.3 3f2a9c01b7de")]);
+        assert_eq!([shown("Fill", "", "d:/tool.exe.i64"), shown("Fill", "", "d:/other.exe.i64"), shown("Fill", "", "the open database of ida"), shown("x", "", "")], [vec![], vec![], vec![], vec![]]);
         // Nobody knows which file it was.
         assert_eq!(shown("0x1401A2B30", "", "the open database of ida"), [place("", 0x1401A2B30, "chat:one")]);
     }
@@ -1002,11 +1002,11 @@ mod tests {
 
     #[test]
     fn each_question_says_why() {
-        let (number, finding) = (Place { said: "0x1401A2B30".into(), ..Place::from("chat:x".into()) }, Place::finding("A", "game.exe", "", "0x10", "").unwrap());
+        let (number, finding) = (Place { said: "0x1401A2B30".into(), ..Place::from("chat:x".into()) }, Place::finding("A", "demo.exe", "", "0x10", "").unwrap());
         assert_eq!(question(&Why::Program, &number, 1).1, "Luma does not know which program 0x1401A2B30 is from. It remembers your answer for this chat.");
         assert_eq!(question(&Why::Program, &Place { about: "list:3".into(), ..number.clone() }, 1).1, "Luma does not know which program 0x1401A2B30 is from. It remembers your answer for this list.");
-        assert_eq!(question(&Why::Build("game.exe".into()), &finding, 1), ("Which build is this?", "The finding does not say which build of game.exe is meant. Luma remembers your answer.".into()));
-        assert_eq!(question(&Why::Closed("game.exe 1.0.3".into()), &finding, 1).0, "That build is not open in IDA");
+        assert_eq!(question(&Why::Build("demo.exe".into()), &finding, 1), ("Which build is this?", "The finding does not say which build of demo.exe is meant. Luma remembers your answer.".into()));
+        assert_eq!(question(&Why::Closed("demo.exe 1.0.3".into()), &finding, 1).0, "That build is not open in IDA");
         assert_eq!([question(&Why::Several, &number, 1).1, question(&Why::Several, &finding, 2).1], ["This chat is about more than one program.", "A is known in more than one of these."]);
         // The place says the name itself.
         let far = Place { said: "client.exe+0x10".into(), program: "client.exe".into(), about: "chat:x client.exe".into(), ..number };
@@ -1016,9 +1016,9 @@ mod tests {
 
     #[test]
     fn it_says_what_to_do_if_nothing_is_open() {
-        assert_eq!(closed(There::Yes, "game.exe", true), ("No program is open in IDA. Open game.exe there, then click again.".into(), false));
+        assert_eq!(closed(There::Yes, "demo.exe", true), ("No program is open in IDA. Open demo.exe there, then click again.".into(), false));
         assert_eq!(closed(There::Yes, "", false).0, "No program is open in IDA. Open yours there, then click again. If IDA is open already, start it again once: only then is Luma's plugin in it.");
-        assert_eq!(closed(There::Old, "", false), ("Luma cannot reach IDA yet. Press Update next to IDA on the page Doors, then start IDA again.".into(), true));
+        assert_eq!(closed(There::Old, "", false), ("Luma cannot reach IDA yet. Press Update next to IDA under Settings, Doors, then start IDA again.".into(), true));
         assert!(closed(There::No, "", false).0.contains("Press Install") && !closed(There::Nowhere, "", false).1);
     }
 }

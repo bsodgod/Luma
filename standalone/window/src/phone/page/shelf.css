@@ -12,3 +12,11 @@
 .shelf-table th, .shelf-table td { padding: 7px 14px 7px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; white-space: nowrap; }
 .shelf-table .long { min-width: 130px; white-space: normal; }
 .shelf-table th { color: var(--dim); font-weight: 500; }
+.mades { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: .8rem; }
+.mades.one { grid-template-columns: 1fr; }
+.made { display: grid; place-items: center; width: 100%; height: 116px; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--inset); color: var(--dim); }
+.mades.one .made { height: auto; min-height: 116px; max-height: 320px; }
+.made img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.mades.one .made img { height: auto; max-height: 320px; object-fit: contain; }
+.made-turn { justify-content: space-between; }
+.made-table { margin-top: .9rem; }

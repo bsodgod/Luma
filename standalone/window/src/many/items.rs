@@ -327,12 +327,12 @@ mod tests {
 
     #[test]
     fn an_item_never_leads_out_of_the_folder() {
-        let folder = ["D:", "work", "game"].join("\\");
+        let folder = ["D:", "work", "demo"].join("\\");
         let out = ["C:", "Windows", "x.dll"].join("\\");
-        for text in [out.as_str(), "D:/work/other.txt", "D:/work/gamer/x", "../x", "src\\..\\..\\x", "D:/work/game/../x", "\\\\server\\share", "//server/share", "\"C:/x\"", "~/.ssh/x", "file:///c:/x", "\\\\?\\C:\\x"] {
+        for text in [out.as_str(), "D:/work/other.txt", "D:/work/demox/x", "../x", "src\\..\\..\\x", "D:/work/demo/../x", "\\\\server\\share", "//server/share", "\"C:/x\"", "~/.ssh/x", "file:///c:/x", "\\\\?\\C:\\x"] {
             assert!(leaves(text, &folder), "{text}");
         }
-        for text in ["src/a.cpp", "D:\\WORK\\game\\src\\a.cpp", "https://a.b/c", "/api/users", "sub_140001000", "a..b", "operator/", "wait .. what", "// a comment", "C: is full"] {
+        for text in ["src/a.cpp", "D:\\WORK\\demo\\src\\a.cpp", "https://a.b/c", "/api/users", "sub_140001000", "a..b", "operator/", "wait .. what", "// a comment", "C: is full"] {
             assert!(!leaves(text, &folder), "{text}");
         }
         assert_eq!(sift(lines("../x\ny"), &folder).outside, ["../x"]);

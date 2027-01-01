@@ -19,15 +19,15 @@ MADE = ("sub_", "loc_", "off_", "unk_", "byte_", "dword_", "qword_")
 class Ida:
     def __init__(self):
         self.tmp = tempfile.mkdtemp(prefix="luma-hand-")
-        self.path = os.path.join(self.tmp, "game.exe.i64")
+        self.path = os.path.join(self.tmp, "demo.exe.i64")
         open(self.path, "w").close()
-        self.program, self.sum, self.base, self.size = "game.exe", b"\xab" * 32, BASE, 0x10000
+        self.program, self.sum, self.base, self.size = "demo.exe", b"\xab" * 32, BASE, 0x10000
         self.main = threading.get_ident()
         self.auto_on, self.auto_left, self.dialog = True, False, False
         # Names by address, each with whether IDA made it itself. Comments by address and whether they are repeatable.
         self.names, self.cmts, self.fcmts, self.types = {}, {}, {}, {}
         # The types that this database knows.
-        self.local = {"CPlayer"}
+        self.local = {"CReader"}
         self.org = bytes([0x90]) * self.size
         self.bytes = bytearray(self.org)
         # Who hears of changes, and who of the person's own actions.

@@ -354,8 +354,8 @@ mod tests {
         assert!(sums("node tools/run").contains_key("tools/run.js") && sums("python -m tools.go").contains_key("tools/go.py"));
         assert!(files(&folder, "node tools/gone").is_none() && files(&folder, "node --version").is_some() && files(&folder, "python -m pytest").is_some());
         // A large one is not read.
-        std::fs::File::create(folder.join("game.bin")).unwrap().set_len(LARGE + 1).unwrap();
-        assert!(sums("node tools/run game.bin")["game.bin"].starts_with(&format!("{} ", LARGE + 1)));
+        std::fs::File::create(folder.join("demo.bin")).unwrap().set_len(LARGE + 1).unwrap();
+        assert!(sums("node tools/run demo.bin")["demo.bin"].starts_with(&format!("{} ", LARGE + 1)));
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

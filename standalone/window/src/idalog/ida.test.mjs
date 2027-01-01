@@ -12,9 +12,9 @@ import { changes, ida, listed, offset, sortOf } from "./ida.mjs";
 const read = (tool, input, reply = "", failed = false) => changes({ tool, input: { database: "db-1", ...input }, reply: typeof reply === "string" ? reply : JSON.stringify(reply), failed }).map(({ kind, ea, new: now, ok, why }) => [kind, ea, now, ok, ...(why ? [why] : [])]);
 
 test("a call is read place by place, by the names of its parameters", () => {
-  const batch = { func: [{ addr: "0x10", name: "Start" }, { func_addr: 0x140001000, new_name: "Stop" }], local: { func_addr: "0x10", old: "v5", new: "health" }, stop_on_error: true };
-  assert.deepEqual(read("rename", { batch }), [["func", "0x10", "Start", 1], ["func", "0x140001000", "Stop", 1], ["local", "0x10", "v5 → health", 1]]);
-  assert.deepEqual(read("set_comments", { items: [{ addr: "0x10", comment: "Lowers health" }] }), [["", "0x10", "Lowers health", 1]]);
+  const batch = { func: [{ addr: "0x10", name: "Start" }, { func_addr: 0x140001000, new_name: "Stop" }], local: { func_addr: "0x10", old: "v5", new: "credit" }, stop_on_error: true };
+  assert.deepEqual(read("rename", { batch }), [["func", "0x10", "Start", 1], ["func", "0x140001000", "Stop", 1], ["local", "0x10", "v5 → credit", 1]]);
+  assert.deepEqual(read("set_comments", { items: [{ addr: "0x10", comment: "Lowers credit" }] }), [["", "0x10", "Lowers credit", 1]]);
   assert.deepEqual(read("set_type", { edits: [{ kind: "function", addr: "0x10", signature: "int f(int a)" }, { addr: "0x20", variable: "v1", ty: "int" }, "0x30: char *" ] }), [["function", "0x10", "int f(int a)", 1], ["", "0x20", "variable: v1, ty: int", 1], ["", "0x30", "char *", 1]]);
   assert.deepEqual(read("declare_type", { decls: "struct A { int b; };" }), [["", "", "struct A { int b; };", 1]]);
   assert.deepEqual(read("patch", { patches: [{ addr: "0x10", data: "90 90" }] }), [["", "0x10", "90 90", 1]]);
@@ -60,7 +60,7 @@ test("a call with very many places is not listed to its end", () => {
   assert.deepEqual([found.length, found.at(-1)[2]], [5001, "3 more places, which are not listed"]);
 });
 
-const PATH = ["D:", "games", "Game.exe.i64"].join("\\");
+const PATH = ["D:", "demos", "Demo.exe.i64"].join("\\");
 test("the list of databases says which file one is", () => {
   assert.deepEqual(listed(JSON.stringify({ databases: [{ id: "DB-1", path: PATH, imagebase: "0x140000000" }, { id: 7, input_file: "b.dll" }, { id: "x" }] })), [{ db: "db-1", file: PATH, base: "0x140000000" }, { db: "7", file: "b.dll", base: "" }]);
   assert.deepEqual([listed("nothing"), listed("null"), listed("[[{}]]")], [[], [], []]);

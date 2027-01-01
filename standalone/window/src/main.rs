@@ -4,6 +4,7 @@
 mod afar;
 mod ahead;
 mod apart;
+mod artex;
 mod apikeys;
 mod beside;
 mod board;
@@ -12,6 +13,7 @@ mod changed;
 mod chat;
 mod check;
 mod chief;
+mod code;
 mod computer;
 mod crash;
 mod cyber;
@@ -32,6 +34,7 @@ mod hop;
 mod helpers;
 mod hub;
 mod idalog;
+mod instruct;
 mod jobs;
 mod keep;
 mod keys;
@@ -39,6 +42,7 @@ mod knew;
 mod layers;
 mod link;
 mod list;
+mod lights;
 mod look;
 mod many;
 mod market;
@@ -117,7 +121,6 @@ enum Page {
     Notes,
     Usage,
     Settings,
-    Share,
     /// That of a feature, by its id.
     More(&'static str),
 }
@@ -125,27 +128,41 @@ enum Page {
 /// A page in the sidebar: its name there, its title, and its icon.
 type Entry = (Page, &'static str, &'static str, &'static str);
 
-const PROJECT: [Entry; 2] = [(Page::Swarm, "Swarm", "Agents and swarms", "waypoints"), (Page::Vault, "Vault", "Vault", "library")];
-const GLOBAL: [Entry; 8] = [
+const PROJECT: [Entry; 3] = [
+    (Page::Swarm, "Swarm", "Agents and swarms", "waypoints"),
+    (Page::Vault, "Vault", "Vault", "library"),
+    (Page::Disassembler, "Reversing", "Reversing", "binary"),
+];
+const GLOBAL: [Entry; 6] = [
     (Page::Providers, "Providers", "Providers", "key-round"),
     (Page::Routing, "Routing", "Routing", "split"),
-    (Page::Disassembler, "Disassembler", "Disassembler", "binary"),
     (Page::Mcps, "MCPs", "MCP servers", "plug"),
     (Page::Notes, "Notes", "Notes for every chat", "notebook-pen"),
     (Page::Usage, "Usage", "Usage and limits", "gauge"),
     (Page::Settings, "Settings", "Settings", "settings"),
-    (Page::Share, "Share", "Share and about", "share-2"),
 ];
 
 /// What waits for the person stands right under the chats.
 const FIRST: Page = Page::More("work");
 
+/// The pages about programs. They share one line of the sidebar, and are its tabs.
+const REVERSING: [(Page, &str); 4] = [(Page::More("code"), "Code"), (Page::Disassembler, "Disassembler"), (Page::More("findings"), "Findings"), (Page::More("idalog"), "IDA changes")];
+
+/// The page whose line in the sidebar this one is found under.
+fn seat(page: Page) -> Page {
+    match page {
+        _ if REVERSING.iter().any(|t| t.0 == page) => Page::Disassembler,
+        settings::DOORS => Page::Settings,
+        page => page,
+    }
+}
+
 /// The groups of the sidebar. The pages that came with Luma keep their places, so those of the features come after them.
 fn groups() -> [(&'static str, Vec<Entry>); 3] {
     [
-        ("This project", PROJECT.into_iter().chain(features::pages(true)).collect()),
+        ("This project", PROJECT.into_iter().chain(features::pages(true)).filter(|p| seat(p.0) == p.0).collect()),
         ("Every project", GLOBAL.to_vec()),
-        ("More", features::pages(false).filter(|p| p.0 != FIRST).collect()),
+        ("More", features::pages(false).filter(|p| p.0 != FIRST && seat(p.0) == p.0).collect()),
     ]
 }
 
@@ -259,6 +276,8 @@ pub struct Luma {
     /// The next state is read without what the core remembers of OMP's answers.
     fresh: bool,
     page: Page,
+    /// The tab of "Reversing" that was open last.
+    reversing: Page,
     saved: Saved,
     chats: Vec<Chat>,
     /// The chat on screen.
@@ -328,6 +347,7 @@ impl Luma {
             asked: false,
             fresh: false,
             page: Page::Chat,
+            reversing: Page::Disassembler,
             saved,
             chats: vec![],
             current: String::new(),
@@ -630,6 +650,9 @@ impl Luma {
         {
             opened(self, window, cx);
         }
+        if self.page == Page::Settings {
+            self.part_opened(window, cx);
+        }
         self.refresh(window, cx);
     }
 
@@ -905,7 +928,7 @@ impl Luma {
             Page::Notes => s.notes.iter().filter(|n| n.enabled).count().to_string(),
             Page::More(id) => return features::sheet(id).and_then(|p| p.badge).map(|badge| badge(self)).unwrap_or_default(),
             // Luma's core counts only its own agents, which are few beside the chats.
-            Page::Chat | Page::Usage | Page::Settings | Page::Share => String::new(),
+            Page::Chat | Page::Usage | Page::Settings => String::new(),
         };
         let works: Vec<_> = match page {
             Page::Chat => self.saved.chats.iter().filter_map(|c| self.works_for(&c.id)).collect(),
@@ -916,9 +939,31 @@ impl Luma {
         (text, works.iter().find(|color| **color == WAIT).or(works.first()).copied())
     }
 
+    /// The same for a line of the sidebar. One that holds several pages has only the color, for each tells its own number.
+    fn line_badge(&self, page: Page) -> (String, Option<u32>) {
+        match page {
+            Page::Disassembler => (String::new(), REVERSING.iter().find_map(|t| self.badge(t.0).1)),
+            Page::Settings => (String::new(), self.badge(settings::DOORS).1),
+            page => self.badge(page),
+        }
+    }
+
+    /// The tabs of the pages about programs, with the open one under them.
+    fn reversing(&self, page: AnyElement, cx: &mut Context<Self>) -> AnyElement {
+        let tabs = REVERSING.map(|(page, name)| {
+            let (badge, live) = self.badge(page);
+            let more = if badge.is_empty() || badge == "0" { String::new() } else { format!(" · {badge}") };
+            let tab = part(SharedString::from(format!("reversing-{name}")), name, self.page == page);
+            keyed(tab.children((!more.is_empty()).then(|| div().text_color(rgb(live.unwrap_or(DIM))).child(more)))).flex().on_click(cx.listener(move |this, _, window, cx| this.go(page, window, cx)))
+        });
+        let tight = Room::now().tight();
+        let tabs = row().flex_none().px(px(if tight { 10. } else { 22. })).pt(px(if tight { 6. } else { 14. })).child(segment().children(tabs));
+        col().size_full().child(tabs).child(div().flex_1().min_h_0().child(page)).into_any_element()
+    }
+
     fn nav(&self, page: Page, name: &'static str, picture: &'static str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let (on, room) = (self.page == page, Room::now());
-        let (badge, live) = self.badge(page);
+        let (on, room) = (seat(self.page) == page, Room::now());
+        let (badge, live) = self.line_badge(page);
         let icon = Icon::empty().path(format!("icons/{picture}.svg")).size(px(15.)).text_color(rgb(if on { LIGHT } else { DIM }));
         let line = row()
             .id(name)
@@ -932,7 +977,7 @@ impl Luma {
             .text_color(rgb(if on { TEXT } else { SOFT }))
             .when(on, |d| d.bg(rgb(HOVER)).font_weight(FontWeight::MEDIUM))
             .hover(|d| d.bg(rgb(HOVER)).text_color(rgb(TEXT)))
-            .on_click(cx.listener(move |this, _, window, cx| this.go(page, window, cx)));
+            .on_click(cx.listener(move |this, _, window, cx| this.go(if page == Page::Disassembler { this.reversing } else { page }, window, cx)));
         if room.icons() {
             let mark = live.map(|color| div().absolute().top(px(4.)).right(px(4.)).child(dot(color)));
             return line.justify_center().child(icon).children(mark).tooltip(move |window, cx| Tooltip::new(name).build(window, cx));
@@ -967,12 +1012,7 @@ impl Luma {
                 let on = (self.page == Page::Chat || self.beside()) && self.current == known.id;
                 let open = self.chats.iter().find(|c| c.known.id == known.id);
                 let news = open.map_or_else(|| self.ended_color(&known.id), |c| c.news.map(News::color));
-                let mark = match open {
-                    Some(c) if c.asking() => Some(WAIT),
-                    Some(c) if c.running() => Some(maker(&c.known.model)),
-                    _ if self.ahead_waits(&known.id) => Some(WAIT),
-                    _ => self.works_for(&known.id).or(news),
-                };
+                let light = self.light_of(&known.id).draw("list", &known.id, cx);
                 let (new, steps) = (news.is_some(), open.and_then(Chat::steps));
                 aimed(row().id(("recent", i)), Aim::Chat(known.id.clone()), cx)
                     .test_support()
@@ -980,7 +1020,7 @@ impl Luma {
                     .flex_none()
                     .gap_2()
                     .h(px(26.))
-                    .pl(px(34.))
+                    .pl(px(12.))
                     .pr(px(10.))
                     .rounded(px(6.))
                     .cursor_pointer()
@@ -988,7 +1028,7 @@ impl Luma {
                     .text_color(rgb(if on || new { TEXT } else { DIM }))
                     .when(new, |d| d.font_weight(FontWeight::SEMIBOLD))
                     .hover(|d| d.bg(rgb(HOVER)).text_color(rgb(TEXT)))
-                    .children(mark.map(dot))
+                    .child(light)
                     .child(div().flex_1().min_w_0().truncate().child(known.title.clone()))
                     .children(known.pinned.then(|| Icon::empty().path("pin.svg").size(px(11.)).text_color(rgb(DIM))))
                     .children(steps.map(|s| small().text_size(px(11.)).child(s)))
@@ -1003,10 +1043,10 @@ impl Luma {
     fn group(&self, name: &'static str, pages: Vec<Entry>, cx: &mut Context<Self>) -> Vec<(Option<Page>, AnyElement)> {
         let icons = Room::now().icons();
         let folded = !icons && self.saved.folded.contains(name);
-        let live = pages.iter().filter(|p| folded && p.0 != self.page).filter_map(|p| self.badge(p.0).1);
+        let live = pages.iter().filter(|p| folded && p.0 != seat(self.page)).filter_map(|p| self.line_badge(p.0).1);
         // One that waits for the person counts before the others.
         let live = live.reduce(|a, b| if b == WAIT { b } else { a });
-        let shown: Vec<_> = pages.into_iter().filter(|p| !folded || p.0 == self.page).map(|(page, name, _, icon)| (Some(page), self.nav(page, name, icon, cx).into_any_element())).collect();
+        let shown: Vec<_> = pages.into_iter().filter(|p| !folded || p.0 == seat(self.page)).map(|(page, name, _, icon)| (Some(page), self.nav(page, name, icon, cx).into_any_element())).collect();
         let head = if icons {
             // A gap says as much as the words.
             div().flex_none().h(px(10.)).into_any_element()
@@ -1056,7 +1096,7 @@ impl Luma {
         lines.extend(groups().into_iter().flat_map(|(name, pages)| self.group(name, pages, cx)));
         let (scroll, at) = &self.nav;
         if at.replace(self.page) != self.page
-            && let Some(line) = lines.iter().position(|l| l.0 == Some(self.page))
+            && let Some(line) = lines.iter().position(|l| l.0 == Some(seat(self.page)))
         {
             // Down there it needs the next line in sight too, or it would stand in the part that fades out.
             let low = scroll.bounds_for_item(line).is_some_and(|b| b.bottom() + scroll.offset().y > scroll.bounds().bottom() - px(FADE));
@@ -1087,12 +1127,12 @@ impl Luma {
     /// The chat's name, with the other chats under it.
     fn chat_list(&self, title: Div, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (view, now) = (cx.entity(), self.current.clone());
-        let chats = self.listed_chats(12);
+        let chats: Vec<_> = self.listed_chats(12).into_iter().map(|known| (self.light_of(&known.id), known)).collect();
         let list = move |menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
-            chats.iter().fold(menu, |menu, known| {
+            chats.iter().fold(menu, |menu, (light, known)| {
                 let (view, known) = (view.clone(), known.clone());
-                let title = known.title.clone();
-                let item = PopupMenuItem::element(move |_, _| div().max_w(px(300.)).truncate().child(title.clone()));
+                let (title, id, light) = (known.title.clone(), known.id.clone(), *light);
+                let item = PopupMenuItem::element(move |_, cx| row().gap_2().max_w(px(320.)).child(light.draw("menu", &id, cx)).child(div().min_w_0().truncate().child(title.clone())));
                 menu.item(item.checked(known.id == now).on_click(move |_, window, cx| view.update(cx, |this, cx| this.open_chat(known.clone(), window, cx))))
             })
         };
@@ -1107,6 +1147,7 @@ impl Luma {
             Page::Providers if self.loaded && omp.installed => Some(format!("{} accounts with {} models. OMP {} keeps the sign-ins.", self.state.snapshot.accounts().len(), self.state.snapshot.choices().len(), omp.version.as_deref().unwrap_or(""))),
             Page::Providers => Some("The accounts your models come from.".into()),
             Page::Settings => Some("How Luma and its agents behave.".into()),
+            Page::Disassembler => Some("The programs in this folder, and what takes them apart.".into()),
             Page::More(id) => features::sheet(id).map(|p| p.about).filter(|a| !a.is_empty()).map(Into::into),
             _ => None,
         }
@@ -1119,14 +1160,20 @@ impl Luma {
             Page::More(id) => features::sheet(id).map(|p| p.title),
             _ => None,
         };
-        let title: SharedString = PROJECT.iter().chain(&GLOBAL).find(|p| p.0 == self.page).map(|p| p.2).or(more).map_or(chat.into(), Into::into);
+        let title: SharedString = PROJECT.iter().chain(&GLOBAL).find(|p| p.0 == seat(self.page)).map(|p| p.2).or(more).map_or(chat.into(), Into::into);
         let line = self.page_line().filter(|_| !room.tight());
         let high = if room.tight() { 14. } else if line.is_some() { 23. } else { 18. };
         let title = div().min_w_0().truncate().font_family(SIGN).text_size(px(high)).child(title);
         // The sidebar has no room for the chats, so they hang on the name of this one.
         let title = if room.icons() && self.page == Page::Chat { self.chat_list(title, cx).into_any_element() } else { title.into_any_element() };
+        // Beside its name stands whether it works or has ended.
+        let begun = self.chat().filter(|c| self.page == Page::Chat && !c.messages.is_empty()).map(|c| (self.light_of(&c.known.id), c.known.id.clone()));
+        let title = match begun {
+            Some((light, id)) => row().gap_2().min_w_0().child(div().min_w_0().child(title)).child(row().flex_none().gap(px(5.)).child(light.draw("name", &id, cx)).when(!room.tight(), |d| d.child(small().text_color(rgb(light.color())).child(light.word())))).into_any_element(),
+            None => title,
+        };
         let actions = match self.page {
-            Page::Chat => Some(button("new-chat", "+ New chat").on_click(cx.listener(|this, _, window, cx| this.new_chat(window, cx))).into_any_element()),
+            Page::Chat => Some(row().gap(px(6.)).children(self.trail_button(cx)).child(button("new-chat", "+ New chat").on_click(cx.listener(|this, _, window, cx| this.new_chat(window, cx)))).into_any_element()),
             Page::Routing => Some(self.routing_actions(cx).into_any_element()),
             Page::Vault => self.vault_actions(cx),
             Page::Providers => Some(self.providers_actions(cx).into_any_element()),
@@ -1136,7 +1183,6 @@ impl Luma {
             Page::Usage => self.usage_actions(cx),
             Page::More(id) => features::sheet(id).and_then(|p| p.actions).and_then(|actions| actions(self, cx)),
             Page::Settings => self.settings_actions(cx),
-            Page::Share => self.share_actions(cx),
             Page::Disassembler => self.disasm_actions(cx),
         };
         let tight = Room::now().tight();
@@ -1220,9 +1266,9 @@ impl Render for Luma {
             Page::Usage => self.usage_page(cx),
             Page::More(id) => features::sheet(id).map_or_else(|| div().into_any_element(), |p| (p.draw)(self, cx)),
             Page::Settings => self.settings_page(cx),
-            Page::Share => self.share_page(cx),
             Page::Disassembler => self.disasm_page(cx),
         };
+        let page = if seat(self.page) == Page::Disassembler { self.reversing(page, cx) } else { page };
         if self.page != Page::Settings {
             self.keys.stop_recording();
         }
@@ -1296,7 +1342,7 @@ const PIN: &str = r##"<svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-
 #[rustfmt::skip]
 assets::icon_assets!(More, [
     AlarmClock, AppWindow, AudioLines, Binary, BookOpen, CalendarClock, ChartNoAxesColumn, CircleCheck, Clipboard, Clock, Columns3, Cpu, Crosshair, DoorOpen, Eye, FileDiff,
-    FileSearch, FlaskConical, FolderTree, Gauge, GitCompare, Hourglass, Image, Inbox, KeyRound, Layers, Library, Link, ListChecks, ListTodo, MessageCircleDashed,
+    FileSearch, FlaskConical, FolderTree, Gauge, GitCompare, GitFork, Hourglass, Image, Inbox, KeyRound, Layers, Library, Link, List, ListChecks, ListTodo, MessageCircleDashed,
     MessageSquare, Mic, MousePointerClick, NotebookPen, Package, Paperclip, Pause, Pencil, Play, Plug, Quote, Repeat, Reply, Rocket, Scale, ScanSearch, ScrollText, Send, Settings, Share2, ShelvingUnit,
     ShieldBan, ShieldCheck, Smartphone, Square, SquareTerminal, Split, Star, StarFill, Table2, Target, TextCursorInput, Timer, Trash, Trophy, Users, Volume2, Waypoints, Workflow, Wrench, Zap,
 ]);
@@ -1386,7 +1432,7 @@ fn leave() {
 
 #[cfg(test)]
 mod tests {
-    use super::{Answer, FRESH, RESTARTED, SILENT, STOPPED, about_here, again_after, dropped_folder, hangs, heard, old, unanswered, when};
+    use super::{FIRST, REVERSING, features, groups, seat, settings, Answer, FRESH, RESTARTED, SILENT, STOPPED, about_here, again_after, dropped_folder, hangs, heard, old, unanswered, when};
     use serde_json::json;
     use std::path::PathBuf;
 
@@ -1406,6 +1452,15 @@ mod tests {
         // Another folder was opened since it was asked for, or none was open then.
         assert!(!about_here(true, Some(&a), Some(&b)) && !about_here(true, None, Some(&a)) && !about_here(true, None, None));
         assert!(!about_here(false, Some(&a), Some(&a)));
+    }
+
+    #[test]
+    fn every_page_has_a_line_in_the_sidebar_that_leads_to_it() {
+        let lines: Vec<_> = groups().into_iter().flat_map(|(_, pages)| pages).map(|p| p.0).chain([FIRST]).collect();
+        for page in features::pages(true).chain(features::pages(false)).map(|p| p.0).chain(REVERSING.map(|t| t.0)) {
+            assert_eq!(lines.iter().filter(|line| **line == seat(page)).count(), 1);
+        }
+        assert!(lines.iter().all(|line| seat(*line) == *line) && !lines.contains(&settings::DOORS));
     }
 
     #[test]

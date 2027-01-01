@@ -95,6 +95,9 @@ pub struct Known {
     /// The old chat that it goes on with, as the history calls it.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub follows: String,
+    /// It is a fork without a message of its own yet: the first message of OMP's copy that it goes on without.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub cut: String,
     /// Nobody said yes to paying, so it gets no account that is paid by use but its own.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub unpaid: bool,

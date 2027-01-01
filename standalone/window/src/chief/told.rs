@@ -137,12 +137,12 @@ mod tests {
     #[test]
     fn the_person_sees_all_of_the_task() {
         let task = format!("{}THE END", "Look at it. ".repeat(400));
-        let order = Order { folder: "game".into(), title: "Fix it".into(), task: task.clone(), model: None, mode: Mode::Ask, agents: None };
-        let text = question(&order, "D:\\work\\Game", "m-1 (API key)", &["This folder is new to this chat.".into()]);
-        assert!(text.starts_with("Start a chat in Game\n\nTitle: Fix it\nModel: m-1 (API key)\nAccess: Ask\nThis folder is new to this chat.\n\nTask:\nLook at it."));
+        let order = Order { folder: "demo".into(), title: "Fix it".into(), task: task.clone(), model: None, mode: Mode::Ask, agents: None };
+        let text = question(&order, "D:\\work\\Demo", "m-1 (API key)", &["This folder is new to this chat.".into()]);
+        assert!(text.starts_with("Start a chat in Demo\n\nTitle: Fix it\nModel: m-1 (API key)\nAccess: Ask\nThis folder is new to this chat.\n\nTask:\nLook at it."));
         assert!(text.ends_with(&task));
-        let swarm = question(&Order { agents: Some(4), mode: Mode::Read, ..order }, "D:\\work\\Game", "Your routes", &[]);
-        assert!(swarm.starts_with("Start a swarm with 4 agents in Game\n\nModel: Your routes\nAccess: Read only\n\nGoal:\n"));
+        let swarm = question(&Order { agents: Some(4), mode: Mode::Read, ..order }, "D:\\work\\Demo", "Your routes", &[]);
+        assert!(swarm.starts_with("Start a swarm with 4 agents in Demo\n\nModel: Your routes\nAccess: Read only\n\nGoal:\n"));
         // What would hide a part of it shows.
         let sly = Order { folder: String::new(), title: "a".into(), task: "good\u{202E}bad".into(), model: None, mode: Mode::Ask, agents: None };
         assert!(question(&sly, "D:\\a", "m", &[]).contains("good<U+202E>bad"));
@@ -150,8 +150,8 @@ mod tests {
 
     #[test]
     fn the_person_sees_all_of_a_message_after_a_refusal() {
-        let text = may_tell("Fix it", "Game", &format!("{}THE END\u{200B}", "Look. ".repeat(900)));
-        assert!(text.starts_with("Write to a chat this one started\n\nChat: Fix it\nFolder: Game\nA model may have refused something"));
+        let text = may_tell("Fix it", "Demo", &format!("{}THE END\u{200B}", "Look. ".repeat(900)));
+        assert!(text.starts_with("Write to a chat this one started\n\nChat: Fix it\nFolder: Demo\nA model may have refused something"));
         assert!(text.contains("same in other words.\n\nMessage:\nLook.") && text.ends_with("THE END<U+200B>"));
     }
 

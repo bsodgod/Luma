@@ -42,8 +42,8 @@ export function place(at, base, program = "") {
   if (!said) return { rva: "", base_known: 0 };
   const far = said.match(/^([^+]*)\+\s*(.+)$/);
   if (far || !from) {
-    // "TakeDamage+0x20" is counted from the function, and "0x1401A2B30+0x10" from an address.
-    if (far && !startOf(far[1], program)) throw new Error(`"${cut(said, 60)}" is not counted from the program's start. Give the whole address with its image base, or write it as ${program || "game.exe"}+0x1A2B30.`);
+    // "TakeAmount+0x20" is counted from the function, and "0x1401A2B30+0x10" from an address.
+    if (far && !startOf(far[1], program)) throw new Error(`"${cut(said, 60)}" is not counted from the program's start. Give the whole address with its image base, or write it as ${program || "demo.exe"}+0x1A2B30.`);
     const value = address(far ? far[2] : at);
     if (far && value >= LARGEST) throw new Error("That is too far from the program's start.");
     return { rva: stored(value), base_known: Number(Boolean(far)) };
@@ -81,11 +81,11 @@ export function sameBuild(a, b) {
 const PLACED = new Set(["function", "global", "string"]), SHARED = new Set(["field", "structure", "constant"]);
 const named = (a, b) => a.name.toLowerCase() === b.name.toLowerCase();
 
-/** The words of a text, and those inside a name: "CPlayer::TakeDamage" has take and damage too. */
+/** The words of a text, and those inside a name: "CReader::TakeAmount" has take and amount too. */
 const inside = text => text.replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, "$1 $2").replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, "$1 $2").replace(/(\p{L})(\p{N})/gu, "$1 $2");
 const wordsOf = text => [...new Set(`${text} ${inside(text)}`.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? [])];
 /** Words that say nothing about which finding is meant. */
-const COMMON = new Set("the and for with that this from have has are was were what where when which how why does can could should would will not all any but you your our its into out off then than them they there here find look show tell make please about more some now again file files code program function functions global structure struct field constant string value values address offset game exe dll sys let use using used need want check read write call calls called return returns set get new old one two".split(" "));
+const COMMON = new Set("the and for with that this from have has are was were what where when which how why does can could should would will not all any but you your our its into out off then than them they there here find look show tell make please about more some now again file files code program function functions global structure struct field constant string value values address offset demo exe dll sys let use using used need want check read write call calls called return returns set get new old one two".split(" "));
 
 const SAME = "project=? AND key=? AND kind=?";
 /** What stands in the log of a finding that a model refused to check. No other model is asked the same then. */

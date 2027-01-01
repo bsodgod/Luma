@@ -24,7 +24,7 @@ const CLOAKED: u32 = 14;
 /// Modern programs are painted by the graphics card, and only show with this.
 const FULL_CONTENT: u32 = 2;
 
-pub const BLACK: &str = "The picture is black. Some programs and games do not allow it.";
+pub const BLACK: &str = "The picture is black. Some programs do not allow it.";
 pub const NOTHING: &str = "There was no window to take a picture of.";
 const HIDDEN: &str = "This window does not let anyone take pictures of it.";
 const STUCK: &str = "The program does not answer, so there is no picture of it.";

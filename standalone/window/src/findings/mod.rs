@@ -101,7 +101,7 @@ const WHICH: [(&str, &str); 5] = [("", "All"), ("guess", "Guesses"), ("checked",
 fn search_takes() -> Value {
     json!({ "type": "object", "properties": {
         "words": { "type": "string", "description": "Words of its name or of what was found out" },
-        "program": { "type": "string", "description": "The program's file name, such as game.exe" },
+        "program": { "type": "string", "description": "The program's file name, such as demo.exe" },
         "build": { "type": "string", "description": "The build you work on, as in finding_save" },
         "kind": { "type": "string", "enum": KINDS },
         "near": { "type": "string", "description": "An address in hex. Gives what is known around it, the nearest first" },
@@ -114,7 +114,7 @@ fn save_takes() -> Value {
         "kind": { "type": "string", "enum": KINDS },
         "name": { "type": "string", "description": "What to call it. For a dead end: what was tried" },
         "claim": { "type": "string", "description": "What you found out, in one or two sentences" },
-        "program": { "type": "string", "description": "The program's file name, such as game.exe" },
+        "program": { "type": "string", "description": "The program's file name, such as demo.exe" },
         "build": { "type": "string", "description": "Its version and the first 12 characters of the file's SHA-256, such as \"1.0.3 3f2a9c01b7de\". One of them is enough; \"unknown\" if you cannot find out either. For a program that you look at in an open IDA window Luma adds the characters by itself, so run nothing only to find them out" },
         "address": { "type": "string", "description": "Where it is, in hex as text, as your database shows it. Leave it out if it has no place. For a field write its offset into the claim, not here" },
         "image_base": { "type": "string", "description": "The image base of the same database, in hex as text. Without it nobody else can use the address" },
@@ -169,7 +169,7 @@ struct Brief {
     claim: String,
     program: String,
     build: String,
-    /// "game.exe+0x1A2B30", or "" without one.
+    /// "demo.exe+0x1A2B30", or "" without one.
     place: String,
     status: String,
     doubt: bool,
@@ -853,7 +853,7 @@ mod tests {
 
     #[test]
     fn an_answer_knows_what_it_saved() {
-        let steps = [("finding_save", "Saved as finding:12. It is a guess"), ("finding_save", "Updated as finding:12."), ("finding_save", "Say what shows it"), ("read a.txt", "Saved as finding:9"), ("finding_save", "Saved as finding:13."), ("finding_save", "That is known already: [finding:3]"), ("finding_save game.exe", "Saved as finding:14."), ("finding_save", "Saved as finding:")];
+        let steps = [("finding_save", "Saved as finding:12. It is a guess"), ("finding_save", "Updated as finding:12."), ("finding_save", "Say what shows it"), ("read a.txt", "Saved as finding:9"), ("finding_save", "Saved as finding:13."), ("finding_save", "That is known already: [finding:3]"), ("finding_save demo.exe", "Saved as finding:14."), ("finding_save", "Saved as finding:")];
         assert_eq!(saved_in(steps.into_iter()), [12, 13, 14]);
     }
 

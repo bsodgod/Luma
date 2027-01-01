@@ -275,8 +275,8 @@ mod tests {
 
     #[test]
     fn a_script_lists_what_changed_while_it_ran() {
-        let c = change(json!({ "sort": "scripts", "was": [{ "kind": "name", "at": "0x140001230", "was": "auto sub_140001230", "now": "CPlayer_Update" }, { "kind": "cmt", "at": "0x140001240", "was": null, "now": "x", "maybe": true }, { "kind": "rfcmt", "at": "0x140001240", "was": null, "now": "x" }] }));
-        assert_eq!(lines(&c), [("0x140001230".into(), "name", "sub_140001230 → CPlayer_Update".to_string()), ("0x140001240".into(), "comment", "a key → x".into())]);
+        let c = change(json!({ "sort": "scripts", "was": [{ "kind": "name", "at": "0x140001230", "was": "auto sub_140001230", "now": "CReader_Update" }, { "kind": "cmt", "at": "0x140001240", "was": null, "now": "x", "maybe": true }, { "kind": "rfcmt", "at": "0x140001240", "was": null, "now": "x" }] }));
+        assert_eq!(lines(&c), [("0x140001230".into(), "name", "sub_140001230 → CReader_Update".to_string()), ("0x140001240".into(), "comment", "a key → x".into())]);
         assert_eq!(hints(&c), ["Something else ran at the same time. Some of this may be yours."]);
         assert!(hints(&change(json!({ "sort": "scripts", "none": true })))[0].starts_with("No name, comment,"));
     }
@@ -298,7 +298,7 @@ mod tests {
 
     #[test]
     fn the_filters_are_said_in_a_sentence() {
-        assert_eq!(about("", "“Name the parser”", "game.exe.i64", "24", ""), "What “Name the parser” set in game.exe.i64 in the last 24 hours.");
+        assert_eq!(about("", "“Name the parser”", "demo.exe.i64", "24", ""), "What “Name the parser” set in demo.exe.i64 in the last 24 hours.");
         assert_eq!([about("names", "", "", "1", "parse "), about("", "", "", "", ""), about("scripts", "one", "", "", "")], ["The names that were set in the last hour, with “parse”.", "All that was set.", "What the scripts of one changed."]);
     }
 }

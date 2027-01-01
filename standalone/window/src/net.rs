@@ -1,4 +1,5 @@
-//! The Swarm as a network in space: what runs, what it uses, and how it hangs together.
+//! What is at work as a network in space: what runs, what it uses, and how it hangs together. The Swarm shows its agents
+//! in it, and Artex those of a security test.
 
 use crate::graph::{Spot, far, ink};
 use crate::look::*;
@@ -37,6 +38,8 @@ pub enum Kind {
     Run,
     Provider,
     Chat,
+    /// Something that an agent found. It hangs near that one.
+    Found,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -73,8 +76,8 @@ pub struct Item {
     pub tone: Tone,
     /// It is at work, so its link carries sparks.
     pub live: bool,
-    /// The swarm a run belongs to. Everything else hangs on the middle.
-    pub swarm: Option<String>,
+    /// What it hangs on, such as the swarm of a run. Without that, or if it is not there, it is the middle.
+    pub on: Option<(Kind, String)>,
     /// What it does right now.
     pub act: Option<String>,
     /// The model that does it, or its provider.
@@ -137,6 +140,10 @@ struct Press {
 pub struct Net {
     /// All that was given, also what does not fit.
     given: Vec<Item>,
+    /// What a click does, for the line under the picture.
+    help: &'static str,
+    /// How small it is drawn at the least, in a place smaller than the usual.
+    least: f32,
     items: Vec<Item>,
     placed: Vec<Placed>,
     names: Vec<(usize, [f32; 4])>,
@@ -173,13 +180,13 @@ fn unit(a: V3) -> V3 {
 }
 
 impl Camera {
-    fn view(&self, area: Size<Pixels>) -> View {
+    fn view(&self, area: Size<Pixels>, least: f32) -> View {
         let ((sy, cy), (sp, cp)) = (self.yaw.sin_cos(), self.pitch.sin_cos());
         let eye = [self.at[0] + self.dist * cp * sy, self.at[1] + self.dist * sp, self.at[2] + self.dist * cp * cy];
         let f = unit(sub(self.at, eye));
         let r = unit([-f[2], 0., f[0]]);
         // The original has one size of picture. A larger one shows the same, but larger.
-        let focal = FOCAL * (f32::from(area.width) / USUAL.0).min(f32::from(area.height) / USUAL.1).max(1.);
+        let focal = FOCAL * (f32::from(area.width) / USUAL.0).min(f32::from(area.height) / USUAL.1).max(least);
         View { eye, f, r, u: cross(r, f), focal }
     }
 }
@@ -210,7 +217,7 @@ fn solid(kind: Kind) -> (Vec<V3>, Vec<Vec<usize>>) {
             let sides = (0..6).map(|i| vec![i, (i + 1) % 6, (i + 1) % 6 + 6, i + 6]);
             (around(6, 1., -0.44).chain(around(6, 1., 0.44)).collect(), sides.chain([(0..6).collect(), (6..12).collect()]).collect())
         }
-        Kind::Swarm => (around(4, 1., 0.).chain([[0., 1.15, 0.], [0., -1.15, 0.]]).collect(), (0..4).flat_map(|i| [vec![i, (i + 1) % 4, 4], vec![i, (i + 1) % 4, 5]]).collect()),
+        Kind::Swarm | Kind::Found => (around(4, 1., 0.).chain([[0., 1.15, 0.], [0., -1.15, 0.]]).collect(), (0..4).flat_map(|i| [vec![i, (i + 1) % 4, 4], vec![i, (i + 1) % 4, 5]]).collect()),
         Kind::Run | Kind::Provider => (around(6, 0.9, 0.).chain([[0., 1.32, 0.], [0., -1.32, 0.]]).collect(), (0..6).flat_map(|i| [vec![i, (i + 1) % 6, 6], vec![i, (i + 1) % 6, 7]]).collect()),
     }
 }
@@ -270,8 +277,8 @@ pub fn short(text: &str, most: usize) -> String {
 }
 
 impl Net {
-    pub fn new(_: &mut Context<Self>) -> Self {
-        Self { given: vec![], items: vec![], placed: vec![], names: vec![], camera: HOME, aim: HOME, orbit: true, time: 0., last: Instant::now(), area: Rc::default(), hover: None, picked: None, press: None, first: None, beat: None }
+    pub fn new(help: &'static str, least: f32, _: &mut Context<Self>) -> Self {
+        Self { given: vec![], help, least, items: vec![], placed: vec![], names: vec![], camera: HOME, aim: HOME, orbit: true, time: 0., last: Instant::now(), area: Rc::default(), hover: None, picked: None, press: None, first: None, beat: None }
     }
 
     /// Takes over what there is now, just before it is drawn. Things past what fits are left out.
@@ -282,7 +289,7 @@ impl Net {
         self.given = items.clone();
         let most = |kind: Kind| match kind {
             Kind::Core | Kind::Vault => 1,
-            Kind::Mcp | Kind::Chat => 8,
+            Kind::Mcp | Kind::Chat | Kind::Found => 8,
             Kind::Swarm | Kind::Provider => 6,
             Kind::Run => 18,
         };
@@ -355,37 +362,41 @@ impl Net {
         let (mcps, swarms, runs, providers, chats) = (count(Kind::Mcp), count(Kind::Swarm), count(Kind::Run), count(Kind::Provider), count(Kind::Chat));
         let on = |angle: f32, radius: f32, y: f32| [radius * angle.cos(), y, radius * angle.sin()];
         let mut nth = std::collections::HashMap::new();
-        let view = self.camera.view(self.area.get().size);
-        self.placed = self
-            .items
-            .iter()
-            .map(|item| {
-                let n = nth.entry(item.kind).or_insert(0usize);
-                *n += 1;
-                // Counted from 1, as in the original.
-                let (n, i) = (*n, *n as f32);
-                let (pos, size, name) = match item.kind {
-                    Kind::Core => ([0., 20. + 4. * (1.5 * t).sin(), 0.], 24., String::new()),
-                    Kind::Vault => ([-273., -30. + 4. * (1.1 * t + 1.2).sin(), 169.], 17., String::new()),
-                    Kind::Mcp => (on(-0.82 + (i - 1.) * 1.7 / mcps, 325., -36. + 3.5 * (1.25 * t + 0.9 * i).sin()), 14., format!("mcp:{}", item.id)),
-                    Kind::Swarm => (on(TAU / swarms * (i - 1.) + 0.35, 135., 48. + 4. * (1.4 * t + i).sin()), 16., format!("sw:{}", item.id)),
-                    Kind::Run => {
-                        let y = if item.live { 68. + 7. * (2.4 * t + 0.8 * i).sin() } else { 12. + 28. * ((n % 3) as f32 - 1.) + 3.5 * (t + 0.8 * i).sin() };
-                        (on(TAU / runs * (i - 1.) + 0.25, 225. + 34. * (n % 2) as f32, y), if item.live { 16. } else { 13. }, format!("run:{}", item.id))
-                    }
-                    Kind::Provider => (on(0.55 + (i - 1.) * TAU / providers.max(2.), 207., 18. + 5. * (1.1 * t + 1.4 * i).sin()), 12., format!("prov:{n}")),
-                    Kind::Chat => (on(0.14 + (i - 1.) * TAU / (chats + 1.).max(4.) * 0.78, 195., 84. + 5. * (1.65 * t + i).sin()), 16., format!("chat:{}", item.id)),
-                };
-                let seed = match item.kind {
-                    Kind::Core => 0.1,
-                    Kind::Vault => 0.35,
-                    _ => (name.bytes().fold(5381u64, |h, b| (h * 33 + b as u64) % 1_000_003) % 10_000) as f32 / 10_000.,
-                };
-                let own = item.swarm.as_ref().and_then(|s| self.items.iter().position(|i| i.kind == Kind::Swarm && i.id == *s));
-                let core = self.items.iter().position(|i| i.kind == Kind::Core).filter(|_| item.kind != Kind::Core);
-                Placed { pos, size, seed, seen: view.see(pos), parent: own.or(core) }
-            })
-            .collect();
+        let view = self.camera.view(self.area.get().size, self.least);
+        let core = self.items.iter().position(|i| i.kind == Kind::Core);
+        let mut placed: Vec<Placed> = vec![];
+        for item in &self.items {
+            let n = nth.entry(item.kind).or_insert(0usize);
+            *n += 1;
+            // Counted from 1, as in the original.
+            let (n, i) = (*n, *n as f32);
+            let parent = item.on.as_ref().and_then(|on| self.find(on)).or(core).filter(|_| item.kind != Kind::Core);
+            let (pos, size, name) = match item.kind {
+                Kind::Core => ([0., 20. + 4. * (1.5 * t).sin(), 0.], 24., String::new()),
+                Kind::Vault => ([-273., -30. + 4. * (1.1 * t + 1.2).sin(), 169.], 17., String::new()),
+                Kind::Mcp => (on(-0.82 + (i - 1.) * 1.7 / mcps, 325., -36. + 3.5 * (1.25 * t + 0.9 * i).sin()), 14., format!("mcp:{}", item.id)),
+                Kind::Swarm => (on(TAU / swarms * (i - 1.) + 0.35, 135., 48. + 4. * (1.4 * t + i).sin()), 16., format!("sw:{}", item.id)),
+                Kind::Run => {
+                    let y = if item.live { 68. + 7. * (2.4 * t + 0.8 * i).sin() } else { 12. + 28. * ((n % 3) as f32 - 1.) + 3.5 * (t + 0.8 * i).sin() };
+                    (on(TAU / runs * (i - 1.) + 0.25, 225. + 34. * (n % 2) as f32, y), if item.live { 16. } else { 13. }, format!("run:{}", item.id))
+                }
+                Kind::Provider => (on(0.55 + (i - 1.) * TAU / providers.max(2.), 207., 18. + 5. * (1.1 * t + 1.4 * i).sin()), 12., format!("prov:{n}")),
+                Kind::Found => {
+                    let by = parent.and_then(|p| placed.get(p)).map_or([0.; 3], |p| p.pos);
+                    // Farther out than the one who found it, and next to what that one found before.
+                    let angle = by[2].atan2(by[0]) + [0.3, -0.3, 0.62, -0.62][(n - 1) % 4];
+                    (on(angle, by[0].hypot(by[2]) + 62., by[1] - 46. + 3.5 * (1.3 * t + i).sin()), 12., format!("found:{}", item.id))
+                }
+                Kind::Chat => (on(0.14 + (i - 1.) * TAU / (chats + 1.).max(4.) * 0.78, 195., 84. + 5. * (1.65 * t + i).sin()), 16., format!("chat:{}", item.id)),
+            };
+            let seed = match item.kind {
+                Kind::Core => 0.1,
+                Kind::Vault => 0.35,
+                _ => (name.bytes().fold(5381u64, |h, b| (h * 33 + b as u64) % 1_000_003) % 10_000) as f32 / 10_000.,
+            };
+            placed.push(Placed { pos, size, seed, seen: view.see(pos), parent });
+        }
+        self.placed = placed;
     }
 
     /// Moves everything on to now. Says whether more than the slow turning is under way.
@@ -457,7 +468,7 @@ impl Net {
     }
 
     fn draw(&mut self, window: &mut Window) -> Vec<Op> {
-        let (view, t, mut ops) = (self.camera.view(self.area.get().size), self.time, vec![]);
+        let (view, t, mut ops) = (self.camera.view(self.area.get().size, self.least), self.time, vec![]);
         let line = |a: V3, b: V3| Some((view.see(a)?.at, view.see(b)?.at));
         let joined = |points: &[Spot]| points.windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>();
 
@@ -536,6 +547,7 @@ impl Net {
                 Kind::Core => put(Kind::Core, p.pos, [s * 1.35; 3], (LIGHT, 0.36 * t + 0.6, 0.12, 0.16, 0.95, 1.6)),
                 Kind::Vault => (0..3).for_each(|n| put(Kind::Vault, [p.pos[0], p.pos[1] + (n as f32 - 1.) * 0.6 * s, p.pos[2]], [s, s * 0.17, s], (color, 0.26 * t + 0.22 * n as f32, 0., 0.16, 0.90, 1.25))),
                 Kind::Swarm => put(Kind::Swarm, p.pos, [s; 3], (color, 0.52 * t + turn, 0.30, 0.20, 0.94, 1.4)),
+                Kind::Found => put(Kind::Found, p.pos, [s; 3], (color, 0.52 * t + turn, 0.30, 0.30, 0.94, 1.4)),
                 Kind::Mcp => put(Kind::Mcp, p.pos, [s; 3], (color, 0.28 * t + turn, 0.34, 0.14, 0.92, 1.35)),
                 Kind::Chat => put(Kind::Chat, p.pos, [s; 3], (color, 0.42 * t + turn, 0.34, 0.24, 0.92, 1.35)),
                 Kind::Run => put(Kind::Run, p.pos, [s; 3], (color, if item.live { 1.05 } else { 0.32 } * t + turn, 0.18, 0.20, 0.94, 1.3)),
@@ -582,7 +594,7 @@ impl Net {
             Kind::Core => 90,
             _ if self.items[i].live && !matches!(self.items[i].kind, Kind::Vault | Kind::Mcp) => 82,
             Kind::Chat => 76,
-            Kind::Swarm => 70,
+            Kind::Swarm | Kind::Found => 70,
             Kind::Vault => 64,
             Kind::Mcp => 54,
             Kind::Run => 44,
@@ -712,7 +724,7 @@ impl Render for Net {
         let zooms = [("+", 1.2), ("−", 0.82)].map(|(name, by)| button(name, name).ghost().on_click(cx.listener(move |this, _, _, cx| this.zoom(by, cx))));
         let orbit = chip("Orbit", "Orbit", self.orbit).on_click(cx.listener(|this, _, _, cx| this.toggle_orbit(cx)));
         let card = || row().px(px(6.)).py(px(4.)).gap(px(4.)).rounded(px(7.)).border_1().border_color(rgb(EDGE)).bg(rgb(RAISED)).occlude();
-        let help = small().px_1().min_w_0().child("Drag to turn it, scroll to zoom. Click an agent to open its chat.");
+        let help = small().px_1().min_w_0().child(format!("Drag to turn it, scroll to zoom. {}", self.help));
         // In a low picture the help would cover most of it.
         let help = (area_high > px(260.)).then(|| card().min_w_0().max_w_full().child(help));
         let hud = row()

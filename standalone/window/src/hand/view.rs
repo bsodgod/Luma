@@ -557,8 +557,8 @@ mod tests {
         assert_eq!([said(1, 0, 0, false), said(0, 2, 0, false)], ["1 name is in IDA now", "2 comments are in IDA now"]);
         assert_eq!([said(0, 0, 0, false), said(0, 0, 9, false), said(0, 0, 0, true), said(3, 1, 0, true)], ["Nothing was put into IDA", "It is not known yet what is in IDA", "Nothing was put back", "3 names and 1 comment are as before"]);
         // Luma asks nobody to save a database that is not the one it wrote into.
-        let (some, to) = (Said { names: 3, ..Default::default() }, Here { database: "D:\\work\\game.exe.i64".into(), ..Default::default() });
-        assert_eq!([told(&some, false), save(&to, false)], ["3 names went into IDA", "game.exe.i64 is not open in IDA now. What was not saved there is gone."]);
+        let (some, to) = (Said { names: 3, ..Default::default() }, Here { database: "D:\\work\\demo.exe.i64".into(), ..Default::default() });
+        assert_eq!([told(&some, false), save(&to, false)], ["3 names went into IDA", "demo.exe.i64 is not open in IDA now. What was not saved there is gone."]);
         assert!(save(&to, true).starts_with("Save the database in IDA, with Ctrl+W."));
     }
 
@@ -571,7 +571,7 @@ mod tests {
         let line = |kind, on| Line { kind, on, can: true, ..Default::default() };
         assert_eq!(sorts(&[line("name", true), line("name", true), line("name", false), line("comment", true), line("bytes", true), line("bytes", true)]), "2 names, 1 comment, 2 patches");
         let left = |kind: &str, new: &str| meant(&Left { kind: kind.into(), new: new.into(), ..Default::default() });
-        assert_eq!([left("names", ""), left("comments", ""), left("types", "int f(Player *)"), left("bytes", "9090")], ["IDA's own name", "No comment", "int f(Player *)", "90 90"]);
+        assert_eq!([left("names", ""), left("comments", ""), left("types", "int f(Reader *)"), left("bytes", "9090")], ["IDA's own name", "No comment", "int f(Reader *)", "90 90"]);
     }
 
     #[test]
@@ -590,22 +590,22 @@ mod tests {
     #[test]
     fn a_line_says_all_of_itself_to_the_eye_and_the_ear() {
         let set = |kind: &str, was: &str, new: &str| Some(Set { kind: kind.into(), was: was.into(), new: new.into() });
-        let want = Want { at: At::None, name: Some("`Player_Update`".into()), note: "Runs once\na frame.".into(), doubt: "", from: None };
-        let line = Line { ea: 0x140001000, shown: "Old".into(), name: set("name", "Old", "Player_Update"), note: set("rfcmt", "Said\nbefore.", "Runs once a frame."), why: "An agent named it.".into(), ..Default::default() };
-        assert_eq!(whole(&line, &want), "Old → Player_Update\nAn agent named it.\nRuns once a frame.\nThe comment there now: Said before.");
-        assert_eq!(spoken(&line, &want), "0x140001000, Old becomes Player_Update, An agent named it.");
+        let want = Want { at: At::None, name: Some("`Reader_Update`".into()), note: "Runs once\na frame.".into(), doubt: "", from: None };
+        let line = Line { ea: 0x140001000, shown: "Old".into(), name: set("name", "Old", "Reader_Update"), note: set("rfcmt", "Said\nbefore.", "Runs once a frame."), why: "An agent named it.".into(), ..Default::default() };
+        assert_eq!(whole(&line, &want), "Old → Reader_Update\nAn agent named it.\nRuns once a frame.\nThe comment there now: Said before.");
+        assert_eq!(spoken(&line, &want), "0x140001000, Old becomes Reader_Update, An agent named it.");
         // One that is taken back says what comes back, and not twice what stands there now.
-        let (back, by) = (Line { ea: 0x140001000, shown: "Lowers health".into(), will: "No comment".into(), kind: "comment", note: set("cmt", "Lowers health", ""), ..Default::default() }, Want { note: "Set by “Name the parser”, 20m ago.".into(), name: None, ..want.clone() });
-        assert_eq!([whole(&back, &by), spoken(&back, &by)], ["Lowers health → No comment\nSet by “Name the parser”, 20m ago.", "0x140001000, Lowers health becomes No comment, Set by “Name the parser”, 20m ago."]);
+        let (back, by) = (Line { ea: 0x140001000, shown: "Lowers credit".into(), will: "No comment".into(), kind: "comment", note: set("cmt", "Lowers credit", ""), ..Default::default() }, Want { note: "Set by “Name the parser”, 20m ago.".into(), name: None, ..want.clone() });
+        assert_eq!([whole(&back, &by), spoken(&back, &by)], ["Lowers credit → No comment\nSet by “Name the parser”, 20m ago.", "0x140001000, Lowers credit becomes No comment, Set by “Name the parser”, 20m ago."]);
         // One without a place says what it is about.
-        let (none, wrong) = (Line { why: "From another build.".into(), ..Default::default() }, Want { name: None, from: Some(From { title: "Player".into(), ..Default::default() }), ..want });
-        assert_eq!([whole(&none, &wrong), spoken(&none, &wrong)], ["Player\nFrom another build.\nRuns once a frame.", "Player, From another build."]);
+        let (none, wrong) = (Line { why: "From another build.".into(), ..Default::default() }, Want { name: None, from: Some(From { title: "Reader".into(), ..Default::default() }), ..want });
+        assert_eq!([whole(&none, &wrong), spoken(&none, &wrong)], ["Reader\nFrom another build.\nRuns once a frame.", "Reader, From another build."]);
     }
 
     #[test]
     fn two_of_the_same_name_say_their_folder() {
         let here = |database: &str| Here { database: database.into(), ..Default::default() };
-        let open = [here("D:\\work\\game.exe.i64"), here("D:\\old\\game.exe.i64"), here("D:\\work\\tool.i64")];
-        assert_eq!(open.each_ref().map(|h| called(h, &open)), ["game.exe.i64 in work", "game.exe.i64 in old", "tool.i64"]);
+        let open = [here("D:\\work\\demo.exe.i64"), here("D:\\old\\demo.exe.i64"), here("D:\\work\\tool.i64")];
+        assert_eq!(open.each_ref().map(|h| called(h, &open)), ["demo.exe.i64 in work", "demo.exe.i64 in old", "tool.i64"]);
     }
 }

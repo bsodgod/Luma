@@ -372,7 +372,7 @@ mod tests {
     const SUM: &str = "3f2a9c01b7de";
 
     fn to() -> Here {
-        Here { program: "game.exe".into(), database: "D:\\work\\game.exe.i64".into(), sum: SUM.into(), base: 0x140000000, min: 0x140001000, end: 0x140100000, ..Default::default() }
+        Here { program: "demo.exe".into(), database: "D:\\work\\demo.exe.i64".into(), sum: SUM.into(), base: 0x140000000, min: 0x140001000, end: 0x140100000, ..Default::default() }
     }
 
     fn row(at: &str, name: &str, note: &str) -> Want {
@@ -380,7 +380,7 @@ mod tests {
     }
 
     fn finding(change: impl Fn(&mut Want, &mut From)) -> Want {
-        let (mut want, mut from) = (Want { at: At::Rva(0x1000, String::new()), name: Some("Update".into()), note: "Runs once a frame.".into(), doubt: "", from: None }, From { title: "Update".into(), program: "game.exe".into(), version: "1.0.4".into(), sum: SUM.into(), base: true });
+        let (mut want, mut from) = (Want { at: At::Rva(0x1000, String::new()), name: Some("Update".into()), note: "Runs once a frame.".into(), doubt: "", from: None }, From { title: "Update".into(), program: "demo.exe".into(), version: "1.0.4".into(), sum: SUM.into(), base: true });
         change(&mut want, &mut from);
         Want { from: Some(from), ..want }
     }
@@ -413,9 +413,9 @@ mod tests {
         never(finding(|_, f| (f.program, f.sum) = ("other.dll".into(), String::new())), at(A, json!({})), "This is about other.dll.");
         never(row("other.dll+0x1000", "Update", ""), at(A, json!({})), "This is about other.dll.");
         never(finding(|_, f| f.sum = "9be1c07a52d3".into()), at(A, json!({})), "From another build, 9be1c07a52d3.");
-        never(row("0x5000", "Update", ""), Value::Null, "0x5000 is not in game.exe.");
+        never(row("0x5000", "Update", ""), Value::Null, "0x5000 is not in demo.exe.");
         // It lies between the first address and the last one, and nothing is there.
-        never(row(A, "Update", ""), json!({ "ea": "" }), "0x140001000 is not in game.exe.");
+        never(row(A, "Update", ""), json!({ "ea": "" }), "0x140001000 is not in demo.exe.");
         never(finding(|w, _| w.doubt = WRONG), at(A, json!({})), "Update is marked as wrong.");
     }
 
@@ -525,11 +525,11 @@ mod tests {
         assert_eq!(said(finding(|_, f| f.program = "renamed.exe".into()), at(A, json!({}))), (true, true, String::new()));
         // The database can be called otherwise than the program.
         let other = Here { program: "launcher.exe".into(), ..to() };
-        assert!(is("GAME.exe", &other) && is("launcher.EXE", &other) && !is("game", &other));
+        assert!(is("DEMO.exe", &other) && is("launcher.EXE", &other) && !is("demo", &other));
         let moved = Here { base: 0x10000, min: 0x11000, end: 0x90000, ..to() };
         assert_eq!(ea(&finding(|_, _| {}), &moved), Some(0x11000));
         // IDA's own name of a database that starts elsewhere is outside of this one.
-        assert_eq!(lines(&[row("sub_140001000", "Update", "")], &[Value::Null], &known(), false, false, &moved).lines[0].why, "0x140001000 is not in game.exe.");
+        assert_eq!(lines(&[row("sub_140001000", "Update", "")], &[Value::Null], &known(), false, false, &moved).lines[0].why, "0x140001000 is not in demo.exe.");
     }
 
     #[test]
@@ -575,14 +575,14 @@ mod tests {
             ("sub_140001230", ea("140001230")),
             ("off_140ABC120", ea("140ABC120")),
             ("0x10", ea("10")),
-            ("game.exe+0x1230", At::Rva(0x1230, "game.exe".into())),
-            ("game.exe + 1230", At::Rva(0x1230, "game.exe".into())),
+            ("demo.exe+0x1230", At::Rva(0x1230, "demo.exe".into())),
+            ("demo.exe + 1230", At::Rva(0x1230, "demo.exe".into())),
             ("rva 0x1230", At::Rva(0x1230, String::new())),
             ("RVA: 0x1230", At::Rva(0x1230, String::new())),
         ] {
             assert_eq!(place(text), wanted, "{text}");
         }
-        for text in ["", "1230", "deadbeef", "0x", "0x140001230 and more", "the main menu", "sub_140001230+0x10", "CPlayer::Update", "0x11112222333344445", "rva 1230"] {
+        for text in ["", "1230", "deadbeef", "0x", "0x140001230 and more", "the main menu", "sub_140001230+0x10", "CReader::Update", "0x11112222333344445", "rva 1230"] {
             assert_eq!(place(text), At::None, "{text}");
         }
     }
@@ -590,8 +590,8 @@ mod tests {
     #[test]
     fn a_name_is_one_word() {
         for (text, name) in [
-            ("CPlayer_Update", "CPlayer_Update"),
-            ("`CPlayer::Update`", "CPlayer::Update"),
+            ("CReader_Update", "CReader_Update"),
+            ("`CReader::Update`", "CReader::Update"),
             ("\"Update\"", "Update"),
             ("**Update**", "Update"),
             ("Update()", "Update"),

@@ -139,7 +139,8 @@ function look() {
     }
     // Names and addresses of the authors belong into the license texts.
     if (!theirs) for (const shape of shapes) {
-      const found = [...new Set(bytes.match(shape) ?? [])];
+      // Docker has this address on every PC.
+      const found = [...new Set(bytes.match(shape) ?? [])].filter(f => !/^172\.17\.0\.1$/.test(f));
       if (found.length) (shape === shapes[0] || shape === shapes[1] ? no : say)(`${name} has ${found.slice(0, 6).join(", ")} in it.`);
     }
     if (name.endsWith(".exe")) {

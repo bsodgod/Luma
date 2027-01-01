@@ -88,7 +88,7 @@ test("an answer that said the old text again comes with the new one, unless it i
 }));
 
 test("a finding that the person calls wrong is heard by a chat that had it, once", () => talk(async ({ ask, home, say, strike }) => {
-  const { id } = await ask({ op: "finding_keep", cwd: home, by: "you", kind: "function", name: "ParseMapHeader", program: "game.exe", claim: "It reads the header of maps." });
+  const { id } = await ask({ op: "finding_keep", cwd: home, by: "you", kind: "function", name: "ParseMapHeader", program: "demo.exe", claim: "It reads the header of maps." });
   const ref = `finding:${id}`;
   assert.ok((await say("one", "What does ParseMapHeader do?")).includes("reads the header"));
   assert.equal((await strike(ref, "It writes the header.", "one")).struck.now, "It writes the header.");

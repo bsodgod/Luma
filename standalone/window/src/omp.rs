@@ -431,7 +431,9 @@ pub fn start(chat: &Known, from: Option<&str>, model: &str, left: &Left, own: Ve
         command.args(["--fork", from]);
     }
     let alone = crate::market::reads_alone(chat);
-    if alone {
+    // It reads a program that a stranger may have made, so it can look into that program and nowhere else.
+    let only = crate::code::only_looks(chat);
+    if alone || only {
         command.args(NOTHING);
     } else if mode == Mode::Read {
         command.args(["--tools", READS]);
@@ -465,17 +467,17 @@ pub fn start(chat: &Known, from: Option<&str>, model: &str, left: &Left, own: Ve
     // send messages and keys.
     command.arg("--cwd").arg(project).current_dir(hub::home());
     steps::ask_for(&mut command);
-    command.envs(env(mode, left)).env("LUMA_PLANS", if chat.plans { "1" } else { "0" }).env("LUMA_LOOKS", looks.join(" "));
+    command.envs(env(mode, left)).env("LUMA_PLANS", if chat.plans { "1" } else { "0" }).env("LUMA_LOOKS", looks.join(" ")).env("LUMA_INSTRUCT", crate::instruct::for_chat(chat, alone));
     command.env("LUMA_COMPUTER", if chat.computer && crate::computer::can(chat) && !alone { "1" } else { "0" }).env("LUMA_DESK", hub::home()).env("LUMA_DESK_APP", std::env::current_exe().unwrap_or_default());
     // What Luma tells its own workers by. They get no memory message, and neither does a chat that reads for a stranger.
-    if chat.swarm.is_empty() && !alone { command.env_remove("LUMA_WORKER") } else { command.env("LUMA_WORKER", "1") };
+    if chat.swarm.is_empty() && !alone && !only { command.env_remove("LUMA_WORKER") } else { command.env("LUMA_WORKER", "1") };
     if mode != Mode::Full {
         command.arg("--config").arg(ask);
     }
     if let Some(all) = programs() {
         command.env("PATH", all);
     }
-    let mut tools = history::tools();
+    let mut tools = if only { json!([]) } else { history::tools() };
     tools.as_array_mut().into_iter().for_each(|all| all.extend(own.iter().map(|t| t.told())));
     if alone {
         tools = json!([]);
@@ -497,7 +499,7 @@ fn ask_first(looks: &[&str], direct: bool) -> String {
 
 /// What keeps agents from doing what the person should be asked about, what keeps API keys unused, what gives chats their
 /// memory, what a model hears that is to show a plan first, and what lets one use the computer; see `guard.mjs`, `permits.mjs`, `apikeys/wall.mjs`,
-/// `memory.mjs`, `spent.mjs`, `ahead/plan.mjs` and `computer/computer.mjs`.
+/// `memory.mjs`, `spent.mjs`, `instruct/instruct.mjs`, `ahead/plan.mjs` and `computer/computer.mjs`. `refused.mjs` keeps the words of a refusal.
 pub fn add_ons(package: &Path) -> std::io::Result<()> {
     // Luma looks for keys while a chat starts.
     static ONE: Mutex<()> = Mutex::new(());
@@ -508,10 +510,12 @@ pub fn add_ons(package: &Path) -> std::io::Result<()> {
     hub::put(&package.join("spent.mjs"), include_bytes!("spent.mjs"))?;
     hub::put(&package.join("permits.mjs"), include_bytes!("permits.mjs"))?;
     hub::put(&package.join("memory.mjs"), include_bytes!("memory.mjs"))?;
+    hub::put(&package.join("instruct.mjs"), crate::instruct::SCRIPT)?;
     hub::put(&package.join("ahead.mjs"), include_bytes!("ahead/plan.mjs"))?;
     hub::put(&package.join("computer.mjs"), crate::computer::SCRIPT)?;
     hub::put(&package.join("wall.mjs"), apikeys::WALL)?;
-    hub::put(&package.join("package.json"), br#"{ "name": "luma-window", "private": true, "omp": { "extensions": ["./wall.mjs", "./guard.mjs", "./memory.mjs", "./ahead.mjs", "./computer.mjs", "./spent.mjs"] } }"#)
+    hub::put(&package.join("refused.mjs"), include_bytes!("refused.mjs"))?;
+    hub::put(&package.join("package.json"), br#"{ "name": "luma-window", "private": true, "omp": { "extensions": ["./wall.mjs", "./refused.mjs", "./guard.mjs", "./memory.mjs", "./instruct.mjs", "./ahead.mjs", "./computer.mjs", "./spent.mjs"] } }"#)
 }
 
 fn string(value: &Value) -> String {

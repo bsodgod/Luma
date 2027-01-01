@@ -157,8 +157,8 @@ impl Luma {
 
     fn fill_finding(&mut self, id: Option<u64>, from: Value, draft: Draft, window: &mut Window, cx: &mut Context<Self>) {
         let mut line = |hint: &'static str, value: String| cx.new(|cx| InputState::new(window, cx).placeholder(hint).default_value(value));
-        let name = line("PlayerList, or what was tried", draft.name);
-        let program = line("game.exe", draft.program);
+        let name = line("ReaderList, or what was tried", draft.name);
+        let program = line("demo.exe", draft.program);
         let build = line("1.0.3 3f2a9c01b7de", draft.build);
         let address = line("0x1401A2B30", draft.address);
         let base = line("0x140000000", String::new());
@@ -257,8 +257,8 @@ mod tests {
 
     #[test]
     fn a_draft_is_what_the_answer_says_about_one_place() {
-        let d = drafted("# Result\n\nI looked at it.\n\nThe function `CPlayer::TakeDamage()` at 0x1401A2B30 lowers the health by 0x10.\n\nMore.");
-        assert_eq!((d.kind.as_str(), d.name.as_str(), d.address.as_str()), ("function", "CPlayer::TakeDamage", "0x1401A2B30"));
+        let d = drafted("# Result\n\nI looked at it.\n\nThe function `CReader::TakeAmount()` at 0x1401A2B30 lowers the credit by 0x10.\n\nMore.");
+        assert_eq!((d.kind.as_str(), d.name.as_str(), d.address.as_str()), ("function", "CReader::TakeAmount", "0x1401A2B30"));
         assert!(d.claim.starts_with("The function") && d.claim.ends_with("0x10."));
         let d = drafted("The loop waits for the server.\n\nThat is all.");
         assert_eq!((d.kind.as_str(), d.name.as_str(), d.address.as_str(), d.claim.as_str()), ("behavior", "", "", "The loop waits for the server."));
@@ -269,6 +269,6 @@ mod tests {
     fn names_and_addresses_are_told_from_prose() {
         assert_eq!(address_in("size 0x40, then 0xFFFFF8031C2D0010."), Some("0xFFFFF8031C2D0010"));
         assert_eq!([address_in("0x40"), address_in("0x"), address_in("none"), address_in("0x11111111111111111")], [None; 4]);
-        assert_eq!([name_in("It is g_PlayerList, I think."), name_in("Here sub_1400A1000 starts."), name_in("See TakeDamage."), name_in("Nothing to see here.")], [Some("g_PlayerList"), Some("sub_1400A1000"), Some("TakeDamage"), None]);
+        assert_eq!([name_in("It is g_ReaderList, I think."), name_in("Here sub_1400A1000 starts."), name_in("See TakeAmount."), name_in("Nothing to see here.")], [Some("g_ReaderList"), Some("sub_1400A1000"), Some("TakeAmount"), None]);
     }
 }

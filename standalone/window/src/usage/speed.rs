@@ -169,7 +169,7 @@ mod tests {
         let home = ["C:", "Users", "x"].join("\\");
         let temp = [home.as_str(), "Temp"].join("\\");
         let name = |parts: &[&str]| encoded(&parts.join("\\"), &home, &temp);
-        assert_eq!(name(&["C:", "Users", "x", "src", "My-Game"]), "-src-My-Game");
+        assert_eq!(name(&["C:", "Users", "x", "src", "My-Demo"]), "-src-My-Demo");
         assert_eq!(name(&["C:", "users", "X", "Temp", "try"]), "-tmp-try");
         assert_eq!(name(&["D:", "work"]), "/D/work/");
         // In small letters this one is longer.

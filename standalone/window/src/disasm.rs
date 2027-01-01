@@ -211,7 +211,7 @@ fn parts(path: &str) -> (&str, String, &str) {
     (name, ext, folder)
 }
 
-fn bytes(n: u64) -> String {
+pub fn bytes(n: u64) -> String {
     match n {
         0..1024 => format!("{n} B"),
         1024..1_048_576 => format!("{:.0} KB", n as f64 / 1024.),
@@ -241,6 +241,16 @@ fn missing(path: &Path, local: bool, look: impl FnOnce(&Path) -> Is, there: impl
         Is::There => gone(),
         is => Some(is.why(&folder.display().to_string())),
     }
+}
+
+/// The same for a file that is to be opened now.
+pub fn not_there(file: &Path) -> Option<String> {
+    missing(file, local(file), |folder| folders::look(folder), Path::is_file)
+}
+
+/// Whether IDA takes a file with such a name.
+pub fn for_ida(path: &str) -> bool {
+    Path::new(path).extension().is_some_and(|e| FOR_IDA.iter().any(|own| e.eq_ignore_ascii_case(own)))
 }
 
 /// What an agent is asked to do with a file.
@@ -372,7 +382,7 @@ impl Luma {
         if opener(self.ida().as_deref(), path).1.is_none() { "Open in IDA" } else { "Show in Explorer" }
     }
 
-    fn remember(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn remember(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
         // One file can be named with either stroke.
         let path = path.replace('/', "\\");
         self.saved.recent_binaries.retain(|p| !p.replace('/', "\\").eq_ignore_ascii_case(&path));
@@ -381,9 +391,9 @@ impl Luma {
         self.save(window, cx);
     }
 
-    fn open_file(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn open_file(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
         let file = Path::new(path);
-        if let Some(why) = missing(file, local(file), |folder| folders::look(folder), Path::is_file) {
+        if let Some(why) = not_there(file) {
             return self.fail(why, window, cx);
         }
         self.remember(path, window, cx);
@@ -872,11 +882,11 @@ mod tests {
 
     #[test]
     fn a_file_far_away_is_asked_for_only_if_its_folder_answers() {
-        let far = Path::new(r"\\nas\builds\game.exe");
+        let far = Path::new(r"\\nas\builds\demo.exe");
         let ask = |is: Is| missing(far, false, |folder| { assert_eq!(folder, Path::new(r"\\nas\builds\")); is }, |_| { assert_eq!(is, Is::There); true });
         assert_eq!(ask(Is::There), None);
         assert!(ask(Is::Away).unwrap().contains("does not answer") && ask(Is::Gone).unwrap().contains("is gone"));
-        assert_eq!(missing(far, false, |_| Is::There, |_| false).unwrap(), r"File not found: \\nas\builds\game.exe");
+        assert_eq!(missing(far, false, |_| Is::There, |_| false).unwrap(), r"File not found: \\nas\builds\demo.exe");
         // One on this PC needs no such look, and one that is no full path is never asked for.
         assert_eq!(missing(&std::env::current_exe().unwrap(), true, |_| unreachable!(), Path::is_file), None);
         assert!(missing(Path::new("/select"), true, |_| unreachable!(), |_| unreachable!()).unwrap().starts_with("File not found"));
@@ -885,12 +895,12 @@ mod tests {
     #[test]
     fn sizes_and_agents_read_right() {
         assert_eq!((bytes(900), bytes(2048), bytes(5 << 20), bytes(3 << 30)), ("900 B".into(), "2 KB".into(), "5.0 MB".into(), "3.00 GB".into()));
-        assert_eq!(reverse(Some(r"C:\a\game.dll")).task, "reverse-game.dll");
+        assert_eq!(reverse(Some(r"C:\a\demo.dll")).task, "reverse-demo.dll");
         assert!(reverse(None).prompt.is_empty() && reverse(None).opens.is_none());
-        assert_eq!(reverse(Some(r"C:\a\game.dll")).opens.as_deref(), Some(r"C:\a\game.dll"));
-        assert!(opened(Some("Ghidra"), r"C:\a\game.dll", false).starts_with("Ghidra works on game.dll in"));
-        assert!(opened(Some("IDA"), r"C:\a\game.I64", false).contains("Close it in IDA first"));
-        assert!(opened(Some("IDA"), r"C:\a\game.bndb", false).starts_with("Binary Ninja opens this database itself, not a copy"));
+        assert_eq!(reverse(Some(r"C:\a\demo.dll")).opens.as_deref(), Some(r"C:\a\demo.dll"));
+        assert!(opened(Some("Ghidra"), r"C:\a\demo.dll", false).starts_with("Ghidra works on demo.dll in"));
+        assert!(opened(Some("IDA"), r"C:\a\demo.I64", false).contains("Close it in IDA first"));
+        assert!(opened(Some("IDA"), r"C:\a\demo.bndb", false).starts_with("Binary Ninja opens this database itself, not a copy"));
         assert!(opened(Some("IDA"), "a.dll", true).starts_with("With \"Only read\"") && opened(None, "a.dll", false).starts_with("No disassembler"));
     }
 }

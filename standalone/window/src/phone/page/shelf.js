@@ -63,6 +63,43 @@ const shelfOpen = i => sheet(i.name, async body => {
   } catch (e) { fill(body, none(e.message)); }
 }, { full: true });
 
+/* The same right under the answer that made it. */
+
+const MADE_FEW = 8;
+/** One picture in full, and the others of the answer on both sides of it. */
+const madeSheet = (all, n, read) => sheet(all.length > 1 ? `Picture ${n + 1} of ${all.length}` : "Picture", async (body, one) => {
+  const title = one.box.querySelector("h2"), name = h("p", "small"), place = h("div", "made-big"), turn = by => { n += by; look(); };
+  const last = button("quiet", () => turn(-1), "Back"), next = button("quiet", () => turn(1), "Next");
+  const look = async () => {
+    const mine = n, i = all[n], big = make("img", "big");
+    if (all.length > 1) title.textContent = `Picture ${n + 1} of ${all.length}`;
+    name.textContent = i.name; last.disabled = !n; next.disabled = n === all.length - 1; big.alt = i.name;
+    fill(place, none("Loading…"));
+    try { big.src = await read(i, false); if (mine === n) fill(place, big); } catch (e) { if (mine === n) fill(place, none(e.message)); }
+  };
+  put(body, all.length > 1 && h("div", "quiets made-turn", last, next), name, place);
+  await look();
+}, { full: true });
+/** What is here already stays as it is, for the words above it are drawn anew all the time while an answer is written. */
+const madeUnder = (s, made, id, at) => {
+  const read = async (i, small) => (await act("shelf.made", { chat: id, at, hash: i.hash, small })).data;
+  const all = made.filter(i => i.kind === "picture"), tables = made.filter(i => i.kind !== "picture"), few = s.every || all.length <= MADE_FEW ? all : all.slice(0, MADE_FEW - 1);
+  s.made ??= new Map();
+  const tile = i => {
+    const now = () => s.of.made.filter(o => o.kind === "picture"), open = () => { const all = now(); madeSheet(all, Math.max(0, all.findIndex(o => o.hash === i.hash)), read); };
+    if (s.made.has(i.hash)) return s.made.get(i.hash);
+    const b = button("made", open, icon("photo"));
+    b.setAttribute("aria-label", `Picture ${i.name}`);
+    b.read = async () => { if (!b.isConnected) return; const small = make("img"); small.src = await read(i, true); small.alt = ""; const low = near(); await small.decode?.().catch(() => {}); b.replaceChildren(small); if (low) scroll.scrollTop = scroll.scrollHeight; };
+    shelfWatch.observe(b); s.made.set(i.hash, b); return b;
+  };
+  const rest = all.length > few.length && button("made", () => { s.every = true; drawSaid(s, s.of, at); }, `${all.length - few.length} more`);
+  return [
+    all.length > 0 && h("div", "mades" + (all.length === 1 ? " one" : ""), few.map(tile), rest),
+    ...tables.map(i => h("div", "made-table", h("b", "", i.name), h("div", "wide shelf-table", shelfTable(i, i.rows)), i.total > i.rows.length && (i.id ? button("quiet", () => shelfOpen(i), `Show all ${i.total} rows`) : h("p", "small", `${i.total - i.rows.length} more rows`)))),
+  ].filter(Boolean);
+};
+
 SCREENS.shelf = {
   tab: "more", live: () => "shelf",
   top: () => ({ title: "Shelf", back: true }),

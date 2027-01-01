@@ -3,7 +3,7 @@
 use crate::features;
 use crate::look::*;
 use crate::palette::Only;
-use crate::settings::opening;
+use crate::settings::{Part, opening};
 use crate::swarm::Agent;
 use crate::{Page, Luma};
 use gpui_kit::prelude::*;
@@ -38,7 +38,7 @@ const OWN: [Shortcut; 16] = [
     ("notes", "Notes for every chat", "ctrl-7", Do::Go(Page::Notes)),
     ("usage", "Usage and limits", "ctrl-8", Do::Go(Page::Usage)),
     ("settings", "Settings", "ctrl-9", Do::Go(Page::Settings)),
-    ("share", "Share and about", "ctrl-0", Do::Go(Page::Share)),
+    ("share", "Share and about", "ctrl-0", Do::Run(|this, window, cx| this.open_settings(Part::Share, window, cx))),
     ("refresh", "Refresh", "ctrl-r", Do::Refresh),
     ("new_chat", "New chat", "ctrl-n", Do::NewChat),
     ("palette", "Find anything", "ctrl-k", Do::Palette),
@@ -211,6 +211,10 @@ impl Luma {
     }
 
     pub(crate) fn go(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        // It is a part of the settings, whoever asks for it.
+        if page == crate::settings::DOORS {
+            return self.open_settings(Part::Doors, window, cx);
+        }
         // What others wrote there meanwhile, such as an agent's notes.
         if self.page != page && matches!(page, Page::Swarm | Page::Vault | Page::Usage | Page::Disassembler) {
             self.disasm.due = true;
@@ -220,12 +224,12 @@ impl Luma {
             self.side_close(window, cx);
         }
         self.page = page;
+        if crate::seat(page) == Page::Disassembler {
+            self.reversing = page;
+        }
         if page == Page::Settings {
             self.look_at_start();
-            self.speech_opened(cx);
-            if self.settings.on_keys() {
-                self.apikeys_opened(window, cx);
-            }
+            self.part_opened(window, cx);
         }
         if let Page::More(id) = page
             && let Some(opened) = features::sheet(id).and_then(|p| p.opened)

@@ -8,6 +8,7 @@ mod composer;
 pub mod fast;
 pub mod fill;
 mod find;
+pub mod fork;
 mod from_box;
 mod from_phone;
 mod list;
@@ -971,6 +972,9 @@ impl Luma {
         let key = if alone { id.clone() } else { key };
         // A phone opens chats that are not on screen here. Then it is the one to tell.
         let phone = self.current != id;
+        if phone {
+            self.shelf_of(key.clone(), cx);
+        }
         // To read it, any model will do.
         let model = self.model_of(self.chats.iter().find(|c| c.known.id == id)).or_else(|| self.model_of(None)).unwrap_or(known.model);
         let answer = match self.connect(&id, &model, window, cx) {
@@ -1011,6 +1015,16 @@ impl Luma {
                 let current = this.current == id;
                 let phone = phone && !current;
                 let Some(chat) = this.chat_mut(&id) else { return };
+                let mut forked = false;
+                if let Some(all) = &mut said {
+                    match chat.trim(all) {
+                        Ok(new) => forked = new,
+                        Err(why) => {
+                            chat.stays_shut(why);
+                            said = None;
+                        }
+                    }
+                }
                 (chat.loading, chat.unread, chat.written) = (false, said.is_none(), written);
                 let here = chat.messages.len();
                 match said {
@@ -1024,6 +1038,9 @@ impl Luma {
                     this.done_moved(&id, more, window, cx);
                 }
                 this.resume_fill(&id, window, cx);
+                if forked {
+                    this.forked(&id, window, cx);
+                }
                 if current {
                     this.show_messages(cx);
                     this.reach(window, cx);
@@ -1057,7 +1074,8 @@ impl Luma {
         self.note(&id, window, cx);
     }
 
-    fn set_model(&mut self, id: &str, model: String) {
+    /// Has another model answer in this chat from its next message on.
+    pub fn set_model(&mut self, id: &str, model: String) {
         let keyed = self.state.snapshot.on_plan(&model) != model;
         if let Some(chat) = self.chat_mut(id) {
             (chat.known.model, chat.known.keyed) = (model, keyed);
@@ -1410,6 +1428,8 @@ impl Luma {
         }
         m.taken = words.map(|w| history::said(w).into()).or(m.taken.take()).or(Some(m.prompt.clone()));
         if chat.back.take().is_some() {
+            chat.known.cut.clear();
+            self.saved.chats.iter_mut().filter(|c| c.id == id).for_each(|c| c.cut.clear());
             self.ask_mind(id, cx);
         }
     }

@@ -66,7 +66,7 @@ impl Message {
 }
 
 /// What the box says after going back to a message, with what it said before.
-fn back(m: &Message, boxed: Words) -> Words {
+pub(super) fn back(m: &Message, boxed: Words) -> Words {
     Words::from(m).above(boxed)
 }
 

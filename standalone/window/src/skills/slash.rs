@@ -21,7 +21,9 @@ use std::collections::HashSet;
 /// OMP's commands that were tried in the window, and whether they need a chat with something in it. The others stay out:
 /// those that sign out, share, or change the chat, its model or its plan, which Luma does itself, and those that would
 /// change something without a question or whose answer cannot be read here.
-const COMMANDS: [(&str, &str, bool); 2] = [
+const COMMANDS: [(&str, &str, bool); 3] = [
+    // Luma does this one itself, see `fill_by_word`.
+    ("compact", "Put a summary in place of the beginning. Say behind it what has to stay", true),
     ("init", "Write an AGENTS.md that tells models about this folder", false),
     ("export", "Save this chat as a web page in the folder", true),
 ];
@@ -521,9 +523,9 @@ mod tests {
     #[test]
     fn only_tried_commands_are_offered() {
         let names = |typed: &str, begun: bool, known: &[&str]| commands(typed, begun, &known.iter().map(|k| k.to_string()).collect()).into_iter().map(|o| o.name().to_string()).collect::<Vec<_>>();
-        assert_eq!((names("", true, &[]), names("", false, &[])), (vec!["init".to_string(), "export".into()], vec!["init".to_string()]));
+        assert_eq!((names("", true, &[]), names("", false, &[])), (vec!["compact".to_string(), "init".into(), "export".into()], vec!["init".to_string()]));
         // Those that OMP has and that would leave the chat, change it, share it or sign out are never among them.
-        let all = ["init", "context", "logout", "login", "exit", "quit", "new", "resume", "model", "plan", "share", "compact", "commit", "retry", "fork", "import"];
+        let all = ["init", "context", "logout", "login", "exit", "quit", "new", "resume", "model", "plan", "share", "commit", "retry", "fork", "import"];
         assert_eq!(names("", true, &all), ["init"]);
         assert!(all[1..].iter().all(|name| names(name, true, &all).is_empty()));
     }
@@ -534,10 +536,10 @@ mod tests {
         let skills = ["pdf", "init", "xls"].map(skill);
         let all = || [recipes.iter().map(Offer::Recipe).collect(), skills.iter().map(|s| Offer::Skill(s, false)).collect(), commands("", true, &HashSet::new())];
         let names = |typed, room| shared(all(), typed, room).iter().map(|o| o.name().to_string()).collect::<Vec<_>>();
-        assert_eq!(names("", 5), ["Init a thing", "Two", "pdf", "init", "init"]);
-        assert_eq!(names("", 99).len(), 9);
+        assert_eq!(names("", 5), ["Init a thing", "Two", "pdf", "init", "compact"]);
+        assert_eq!(names("", 99).len(), 10);
         // What is typed to the end comes first, so that Enter does what it says.
-        assert_eq!(names("init", 5)[..2], ["init", "init"]);
+        assert_eq!(names("init", 99)[..2], ["init", "init"]);
     }
 
     #[test]

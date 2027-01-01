@@ -270,16 +270,16 @@ test("the list of what was asked leads to each message", async () => {
 });
 
 test("a full chat gets room in two ways", async () => {
-  const phone = await page(), CLEAR = "Clear out old tool output", SHORTEN = "Shorten to a summary", strip = () => phone.run(`$("strip").textContent`);
+  const phone = await page(), CLEAR = "Clear out old tool output", SHORTEN = "Compact", strip = () => phone.run(`$("strip").textContent`);
   const shown = async head => { await chat(phone, [{ me: "Hello", reply: "Hi" }], { full: 85, why: "", ...head }); phone.run("chatMenu()"); const lines = [CLEAR, SHORTEN].map(name => label(phone, name)); return { off: lines.map(one => one.disabled), words: lines[0].textContent }; };
   const rests = await shown({});
   assert.deepEqual(rests.off, [false, false]); assert.doesNotMatch(rests.words, /costs/); assert.doesNotMatch(strip(), /Clearing|Shortening/);
   await phone.press(CLEAR); assert.equal(asked(phone, "chat.clear")[0].chat, "a"); assert.equal(asked(phone, "chat.shorten").length, 0);
   // While OMP is at it, neither can be pressed.
   assert.deepEqual((await shown({ shortening: true, clearing: true })).off, [true, true]); assert.match(strip(), /Clearing out old tool output\./);
-  await shown({ shortening: true, clearing: false }); assert.match(strip(), /Shortening the chat\./);
+  await shown({ shortening: true, clearing: false }); assert.match(strip(), /Compacting the chat\./);
   assert.match((await shown({ by_use: true, cost: "It costs." })).words, /Your next message costs more once/); assert.match(label(phone, SHORTEN).textContent, /Vault too\. It costs\.$/);
-  await phone.press(SHORTEN); phone.type("dialog textarea", " all addresses\nand names "); await phone.press("Shorten");
+  await phone.press(SHORTEN); phone.type("dialog textarea", " all addresses\nand names "); await phone.press("Compact");
   assert.equal(asked(phone, "chat.shorten")[0].text, "all addresses\nand names");
 });
 
@@ -798,4 +798,24 @@ test("what a swarm did in a copy is applied or discarded, and undo is not offere
   await phone.press("Discard"); assert.match(phone.find("dialog").at(-1).textContent, /nothing brings them back/);
   // While somebody works there, neither can be pressed.
   phone.tell("page", { id: "t1", key: "k", copy: true, n: 1, sum: "1 file", files, gaps: [], back: 0, off: "At work.", until: "In a copy." }); assert.doesNotMatch(words(), /Apply all/);
+});
+
+test("chat: what an answer made is under it, as on the PC", async () => {
+  const phone = await page(), pic = n => ({ id: 0, kind: "picture", name: `${n}.png`, hash: `${n}.png` }), all = Array.from({ length: 11 }, (_, n) => pic(n));
+  phone.pc.said["shelf.made"] = { data: "data:image/png;base64,AA" };
+  await chat(phone, [{ me: "Show me", reply: "Here they are.", live: true, made: all }]);
+  // The last place says how many more there are.
+  assert.equal(phone.find("button.made").length, 8); assert.match(phone.find("div.mades")[0].textContent, /4 more/);
+  const first = phone.find("button.made")[0]; phone.tell("say", { i: 0, me: "Show me", reply: "Here they are. And", notes: [], live: true, made: all }); phone.tell("end", {}); await phone.calm();
+  assert.equal(phone.find("button.made")[0], first, "a picture that is here is not asked for with every word");
+  await phone.press("4 more"); assert.equal(phone.find("button.made").length, 11);
+  phone.find("button.made")[10].click(); await phone.calm();
+  const last = asked(phone, "shelf.made").at(-1); assert.match(JSON.stringify(last), /10\.png/); assert.match(JSON.stringify(last), /"small":false/);
+  assert.match(phone.find("dialog")[0].textContent, /Picture 11 of 11/); await phone.press("Back"); await phone.calm(); assert.match(phone.find("dialog")[0].textContent, /Picture 10 of 11/);
+});
+
+test("chat: a table under an answer shows its first rows, and the rest on a tap", async () => {
+  const phone = await page(), table = { id: 7, kind: "table", name: "Sizes", columns: ["Name", "Size"], rows: [["a", "1"], ["b", "2"]], total: 20 };
+  await chat(phone, [{ me: "List", reply: "Done.", made: [table] }]);
+  assert.match(phone.find("div.made-table")[0].textContent, /Sizes[^]*Name[^]*Show all 20 rows/); assert.equal(phone.find("div.mades").length, 0);
 });

@@ -257,6 +257,7 @@ fn told(m: &Message) -> Told {
         knew: 0,
         crew: vec![],
         skills: String::new(),
+        made: vec![],
         used: if new + cached + out > 0 { format!("{} in, {} out", count(new), count(out)) } else { String::new() },
         notes: m.notes.iter().map(|n| mild(n)).collect(),
         ask: m.asks.first().map(asked),
@@ -421,7 +422,7 @@ impl Luma {
             told.crew = self.crew_told(id, &m.crew);
         }
         self.ran_told(chat, &mut messages);
-        chat.messages.iter().zip(&mut messages).for_each(|(m, told)| told.skills = self.went_by(m).0);
+        chat.messages.iter().zip(&mut messages).for_each(|(m, told)| (told.skills, told.made) = (self.went_by(m).0, self.shelf_made(chat, m)));
         (head, messages)
     }
 

@@ -8,7 +8,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
-use std::io::Read;
+use std::io::{Read, Write as _};
 use std::path::{Path, PathBuf};
 use std::os::windows::process::CommandExt as _;
 use std::process::{Child, Command, Output, Stdio};
@@ -57,7 +57,7 @@ pub fn omp() -> Option<PathBuf> {
 }
 
 /// The folder of the person's IDA: the one IDA itself was set to, else the newest. The backend takes the oldest.
-fn ida() -> Option<PathBuf> {
+pub fn ida() -> Option<PathBuf> {
     let own = var("IDAUSR").and_then(|p| std::env::split_paths(&p).next()).or_else(|| Some(var("APPDATA")?.join("Hex-Rays\\IDA Pro")))?;
     let set = read(own.join("ida-config.json"))["Paths"]["ida-install-dir"].as_str().map(PathBuf::from);
     let found = std::fs::read_dir(var("ProgramFiles")?).into_iter().flatten().flatten().map(|entry| entry.path());
@@ -256,6 +256,16 @@ pub fn finish(mut command: Command, most: Duration) -> std::io::Result<Output> {
 pub fn finish_tied(mut command: Command, most: Duration) -> std::io::Result<Output> {
     let child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
     let _tied = Job::around(&child);
+    wait(child, most)
+}
+
+/// The same for one that reads something short first.
+pub fn finish_fed(mut command: Command, told: &[u8], most: Duration) -> std::io::Result<Output> {
+    let mut child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+    let _tied = Job::around(&child);
+    let (mut into, told) = (child.stdin.take().unwrap(), told.to_vec());
+    // It may end without reading all of it, and its own answer says why.
+    std::thread::spawn(move || into.write_all(&told));
     wait(child, most)
 }
 

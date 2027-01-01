@@ -165,7 +165,9 @@ pub struct Call {
 }
 
 pub fn tools(chat: &Known) -> Vec<&'static HostTool> {
-    ALL.iter().flat_map(|f| f.tools).filter(|t| (t.whose)(chat)).collect()
+    // The one that reads a program gets nothing else, not even what other features offer to every chat.
+    let only = crate::code::only_looks(chat);
+    ALL.iter().filter(|f| !only || f.id == chat.origin).flat_map(|f| f.tools).filter(|t| (t.whose)(chat)).collect()
 }
 
 pub fn tool(name: &str) -> Option<&'static HostTool> {
@@ -248,6 +250,7 @@ pub static ALL: &[&Feature] = &[
     &crate::knew::FEATURE,
     &crate::check::FEATURE,
     &crate::findings::FEATURE,
+    &crate::code::FEATURE,
     &crate::doors::FEATURE,
     &crate::permits::FEATURE,
     &crate::apikeys::FEATURE,
@@ -259,9 +262,11 @@ pub static ALL: &[&Feature] = &[
     &crate::skills::FEATURE,
     &crate::market::FEATURE,
     &crate::quick::FEATURE,
+    &crate::instruct::FEATURE,
     &crate::changed::FEATURE,
     &crate::chat::ran::FEATURE,
     &crate::chat::fill::FEATURE,
+    &crate::chat::fork::FEATURE,
     &crate::ahead::FEATURE,
     &crate::computer::FEATURE,
     &crate::done::FEATURE,
@@ -278,6 +283,7 @@ pub static ALL: &[&Feature] = &[
     &crate::spent::FEATURE,
     &crate::goto::FEATURE,
     &crate::hand::FEATURE,
+    &crate::artex::FEATURE,
     // After the lists over the message box, which have their keys before it.
     &crate::chat::trail::FEATURE,
     // Its keys give way to those that the person gave to something else.
@@ -305,6 +311,7 @@ pub struct Parts {
     pub knew: crate::knew::Knew,
     pub check: crate::check::Check,
     pub findings: crate::findings::Findings,
+    pub code: crate::code::Code,
     pub doors: crate::doors::Doors,
     pub permits: crate::permits::Permits,
     pub apikeys: crate::apikeys::Apikeys,
@@ -315,6 +322,7 @@ pub struct Parts {
     pub skills: crate::skills::Skills,
     pub market: crate::market::Market,
     pub quick: crate::quick::Quick,
+    pub instruct: crate::instruct::Instruct,
     pub changed: crate::changed::Changed,
     pub ran: crate::chat::ran::Ran,
     pub fill: crate::chat::fill::Fill,
@@ -331,6 +339,7 @@ pub struct Parts {
     pub swarmwatch: crate::swarmwatch::Swarmwatch,
     pub goto: crate::goto::Goto,
     pub hand: crate::hand::Hand,
+    pub artex: crate::artex::Artex,
     pub trail: crate::chat::trail::Trail,
     pub hop: crate::hop::Hop,
     pub wisp: crate::wisp::Wisp,
@@ -349,6 +358,7 @@ impl Parts {
             knew: Default::default(),
             check: crate::check::Check::new(),
             findings: crate::findings::Findings::new(window, cx),
+            code: crate::code::Code::new(window, cx),
             doors: crate::doors::Doors::new(window, cx),
             permits: crate::permits::Permits::new(),
             apikeys: crate::apikeys::Apikeys::new(window, cx),
@@ -359,6 +369,7 @@ impl Parts {
             skills: crate::skills::Skills::new(window, cx),
             market: crate::market::Market::new(window, cx),
             quick: crate::quick::Quick::new(window, cx),
+            instruct: crate::instruct::Instruct::new(window, cx),
             changed: crate::changed::Changed::new(),
             ran: crate::chat::ran::Ran::new(),
             fill: Default::default(),
@@ -375,6 +386,7 @@ impl Parts {
             swarmwatch: crate::swarmwatch::Swarmwatch::new(window, cx),
             goto: crate::goto::Goto::new(),
             hand: Default::default(),
+            artex: crate::artex::Artex::new(window, cx),
             trail: crate::chat::trail::Trail::new(window, cx),
             hop: crate::hop::Hop::new(window, cx),
             wisp: Default::default(),

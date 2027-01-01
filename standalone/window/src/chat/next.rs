@@ -171,6 +171,12 @@ impl Luma {
         if words.mute() {
             return self.say("Write something to go with the quote.", window, cx);
         }
+        if let Some(wish) = super::fill::fill_typed(&words.text).filter(|_| words.pictures.is_empty()) {
+            if self.fill_by_word(wish, window, cx) {
+                self.empty_box(&id, window, cx);
+            }
+            return;
+        }
         let agent = self.chat().is_some_and(|c| c.agent.is_some());
         if agent {
             match self.agent_takes(&id, &words.text, cx) {

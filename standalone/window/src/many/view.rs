@@ -747,7 +747,7 @@ impl Luma {
         let Some(list) = self.parts.many.list(id) else { return };
         let (name, claim, address) = guessed(&list.spec);
         let mut line = |hint: &'static str| cx.new(|cx| InputState::new(window, cx).placeholder(hint));
-        let (program, build, base) = (line("game.exe"), line("1.0.3 3f2a9c01b7de"), line("0x140000000"));
+        let (program, build, base) = (line("demo.exe"), line("1.0.3 3f2a9c01b7de"), line("0x140000000"));
         program.update(cx, |input, cx| input.focus(window, cx));
         self.parts.many.dialog = Some(Dialog::Findings(Match { list: id, kind: "function", name, claim, address, program, build, base, wrong: None }));
         cx.notify();

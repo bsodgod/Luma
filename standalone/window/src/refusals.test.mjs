@@ -49,7 +49,7 @@ test("one that only looked before it refused has done nothing", () => {
   assert.deepEqual([after("read a.txt"), after("Read a.rs", "history_search x"), after("mcp__ida_pro_mcp_decompile 0x1"), after("finding_search a", "board_read")], ["full", "full", "full", "full"]);
   assert.deepEqual([after("bash dir"), after("write a.txt"), after("read a", "edit b"), after("mcp__ida_pro_mcp_rename 0x1"), after("mcp__files_decompile x"), after("")], Array(6).fill("partial"));
   // These change no file, but what they saved or began is a part of the work.
-  assert.deepEqual([after("finding_save game.exe"), after("result"), after("show plan.html"), after("list_work", "start_chat x")], Array(4).fill("partial"));
+  assert.deepEqual([after("finding_save demo.exe"), after("result"), after("show plan.html"), after("list_work", "start_chat x")], Array(4).fill("partial"));
   // Whoever is stopped after a look has not answered either.
   const stopped = steps => judge({ status: "failed", reply: "Refusal (cyber): no", steps }).extent;
   assert.deepEqual([stopped(["read a.txt"]), stopped(["bash dir"])], ["full", "partial"]);
@@ -216,4 +216,17 @@ test("the maker's own reason decides what it was about", () => {
   r.look(one("SELECT * FROM turns WHERE id=4"));
   assert.equal(r.ops.refusals({}).counts.check, 1);
   assert.equal(r.ops.refusal_rates({})[0].refused, 3);
+});
+
+test("what was refused outside of the chats is kept once for each test", () => {
+  const r = told(["Decompile it", "Done."]), one = { origin: "artex", project: "Artex", chat: "artex:7", prompt: "Is my shop safe?", model: "maker/one", reply: NO };
+  const first = r.ops.refusal_outside(one);
+  assert.deepEqual([first.new, r.ops.refusal_outside(one)], [true, { id: first.id, new: false }]);
+  for (const other of [{ model: "maker/two" }, { chat: "artex:8" }, { prompt: "And my blog?" }]) assert.ok(r.ops.refusal_outside({ ...one, ...other }).new);
+  const kept = r.ops.refusal({ refusal: first.id });
+  assert.deepEqual([kept.project, kept.provider, kept.model, kept.topic_name, kept.sure, kept.extent, kept.turn, kept.reply], ["Artex", "maker", "one", "Cyber", true, "full", null, NO]);
+  assert.equal(r.ops.refusals({}).counts.all, 4);
+  assert.deepEqual(r.ops.refusal_rates({}).map(x => [x.asked, x.refused]), [[1, 0]]);
+  assert.equal(exported(r, {})[0].length, 4);
+  assert.equal(r.ops.refusal_drop({ refusal: first.id }), 1);
 });

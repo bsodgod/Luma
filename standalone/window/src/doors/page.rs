@@ -1,4 +1,4 @@
-//! The page Doors: which ways in are open, how to set them up, and what came in.
+//! Doors, a part of the settings: which ways in are open, how to set them up, and what came in.
 
 use super::ida::There;
 use super::{Came, State, explorer, ida};
@@ -6,7 +6,7 @@ use crate::Luma;
 use crate::history::ago;
 use crate::hub;
 use crate::look::*;
-use crate::settings::entry_line;
+use crate::settings::{entry_line, wide};
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::switch::Switch;
@@ -42,8 +42,8 @@ fn paste(id: &'static str, name: &'static str, text: String) -> Div {
 }
 
 impl Luma {
-    pub fn doors_page(&self, cx: &mut Context<Self>) -> AnyElement {
-        let (doors, narrow) = (&self.parts.doors, Room::now().page < 620.);
+    pub fn doors_page(&self, cx: &mut Context<Self>) -> Div {
+        let (doors, narrow) = (&self.parts.doors, wide() < 576.);
         let shut = doors.shut.as_ref().map(|why| div().pb(px(12.)).text_color(rgb(BAD)).child(format!("Nothing can come in: {why} Quit Luma and start it again.")));
         let on = &doors.kept.now.on;
         let switch = |id: &'static str, title: &'static str, now: bool, cx: &mut Context<Self>, set: fn(&mut Self, bool) -> Result<(), String>| {
@@ -82,12 +82,12 @@ impl Luma {
             .child(entry_line("Put names into IDA", self.hand_words(), self.plugin_buttons(["hand-install", "hand-remove"], self.parts.doors.hand, |on| ida::HAND.put(on), cx)))
             .child(entry_line("Other programs", "Claude Code and Codex can start chats and swarms. These read, or ask you before they change something.", programs))
             .children(more);
-        let page = col().w_full().max_w(px(760.)).children(shut);
+        let page = col().w_full().children(shut);
         // Once they are set up, what came in by them is what the person comes for.
-        scrolled("doors", match doors.kept.now.started.is_empty() {
+        match doors.kept.now.started.is_empty() {
             true => page.child(settings).child(heading("Started from other programs", "", div())).child(empty("What other programs start in Luma shows up here.")),
             false => page.child(self.came_list(narrow, cx)).child(heading("Ways in", "", div()).pb(px(4.))).child(settings),
-        })
+        }
     }
 
     /// The latest that came in and all that are at work, or all of them.

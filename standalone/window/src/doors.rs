@@ -31,6 +31,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const FEATURE: Feature = Feature {
     id: "doors",
+    // It is shown as a part of the settings.
     page: Some(Sheet {
         name: "Doors",
         title: "Doors",
@@ -38,11 +39,11 @@ pub const FEATURE: Feature = Feature {
         icon: "door-open",
         project: false,
         key: "",
-        draw: Luma::doors_page,
+        draw: |this, cx| this.doors_page(cx).into_any_element(),
         actions: None,
         badge: Some(Luma::doors_badge),
         menu: None,
-        opened: Some(|this, _, _| this.parts.doors.look()),
+        opened: None,
     }),
     start: Some(Luma::open_doors),
     beat: Some(Luma::door_beat),
@@ -257,13 +258,13 @@ fn model(s: &Snapshot, wanted: Option<&str>, usual: &str, may_pay: bool) -> Resu
         let model = s.on_plan(wanted);
         return match () {
             _ if !choices.contains(&model) => Err(no("wrong", format!("There is no model \"{}\" in Luma now.", crate::omp::plain(wanted)))),
-            _ if !free(&model) => Err(no("person", format!("{model} may be paid by use. Allow such models in Luma, on the page Doors."))),
+            _ if !free(&model) => Err(no("person", format!("{model} may be paid by use. Allow such models in Luma, under Settings, Doors."))),
             _ => Ok(model),
         };
     }
     let first = s.accounts_by_use().into_iter().map(|a| format!("{}/{}", a.provider, a.first_model));
     let found = std::iter::once(s.on_plan(usual)).chain(first).filter(|m| choices.contains(m)).find(free);
-    found.ok_or_else(|| if choices.is_empty() { no("person", format!("Luma says: {}", crate::apikeys::none(s))) } else { no("person", "Every model in Luma may be paid by use. Allow that there, on the page Doors.") })
+    found.ok_or_else(|| if choices.is_empty() { no("person", format!("Luma says: {}", crate::apikeys::none(s))) } else { no("person", "Every model in Luma may be paid by use. Allow that there, under Settings, Doors.") })
 }
 
 /// How an answer ended, and whether a part of it may have been refused. Without a word from the history, `status` says it.
@@ -344,7 +345,7 @@ impl Luma {
     /// Whether other programs may start something here, and it can be started.
     fn door_ready(&self) -> Result<(), Value> {
         match &self.stopped {
-            _ if !self.parts.doors.kept.now.on.programs => Err(no("person", "Luma does not take requests from other programs yet. Switch that on in Luma, on the page Doors.")),
+            _ if !self.parts.doors.kept.now.on.programs => Err(no("person", "Luma does not take requests from other programs yet. Switch that on in Luma, under Settings, Doors.")),
             Some(why) => Err(no("failed", why.to_string())),
             None if !self.loaded => Err(no("soon", "Luma is still starting. Try again in a moment.")),
             None => Ok(()),
@@ -373,7 +374,7 @@ impl Luma {
                 return Err(no("wrong", "A swarm has 2, 4, 8, 16 or 32 agents."));
             }
             if let Some(model) = self.route_models().find(|m| !may_pay && paid(&self.state.snapshot, m)) {
-                return Err(no("person", format!("A swarm could use {model}, which may be paid by use. Allow such models in Luma, on the page Doors.")));
+                return Err(no("person", format!("A swarm could use {model}, which may be paid by use. Allow such models in Luma, under Settings, Doors.")));
             }
             (self.start_swarm(&folder, words, mode, size, false, None, window, cx), String::new())
         } else {
@@ -467,7 +468,7 @@ impl Luma {
     fn door_search(&self, ask: &Value) -> Result<impl Future<Output = Option<Value>> + use<>, Value> {
         self.door_ready()?;
         if !self.parts.doors.kept.now.on.search {
-            return Err(no("person", "Other programs may not search Luma's messages. That can be allowed in Luma, on the page Doors."));
+            return Err(no("person", "Other programs may not search Luma's messages. That can be allowed in Luma, under Settings, Doors."));
         }
         let folder = local(ask["folder"].as_str().unwrap_or_default())?;
         let query = ask["text"].as_str().map(str::trim).filter(|t| !t.is_empty()).ok_or_else(|| no("wrong", "Say what to look for."))?;

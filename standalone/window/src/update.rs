@@ -154,7 +154,7 @@ fn stand_in() -> Option<String> {
 }
 
 /// A program that Windows brings along, by its whole path, so that none of the same name is taken for it.
-fn of_windows(name: &str) -> Command {
+pub fn of_windows(name: &str) -> Command {
     let windows = std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
     let mut command = Command::new(windows.join("System32").join(name));
     command.creation_flags(CREATE_NO_WINDOW);

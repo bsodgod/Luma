@@ -103,7 +103,7 @@ function refusing(text, how) {
 const stopped = f => f.kind === "refusal" || f.kind === "sensitive" || SAID.some(([p]) => p.test(f.said ?? ""));
 
 /** Tools that only look: OMP's own, the Vault's and Luma's. `refusals.rs` tests that the window goes by the same. */
-const LOOKS = new Set("read grep glob find ast_grep web_search video_read ask todo think yield wait checkpoint rewind recall reflect report_finding history_read history_search inspect_image mcp__luma_vault_brief mcp__luma_vault_list mcp__luma_vault_read mcp__luma_vault_search finding_search board_post board_read list_folders list_work read_result wait_for show_plan".split(" "));
+const LOOKS = new Set("read grep glob find ast_grep web_search video_read ask todo think yield wait checkpoint code_find code_read code_uses rewind recall reflect report_finding history_read history_search inspect_image mcp__luma_vault_brief mcp__luma_vault_list mcp__luma_vault_read mcp__luma_vault_search finding_search board_post board_read list_folders list_work read_result wait_for show_plan".split(" "));
 /** The same of the servers of disassemblers. */
 const DATABASE = new Set("list_databases list_database_resources read_database_resource server_health survey_binary int_convert lookup_funcs list_funcs func_query func_profile list_globals entity_query imports imports_query find find_bytes find_regex search_text search_structs insn_query decompile disasm basic_blocks stack_frame xrefs_to xref_query xrefs_to_field callees callgraph trace_data_flow analyze_function analyze_component analyze_batch get_bytes get_int get_string get_global_value read_struct type_query type_inspect make_signature make_signature_for_function make_signature_for_range find_xref_signatures".split(" "));
 
@@ -278,6 +278,15 @@ CREATE INDEX IF NOT EXISTS asked_topic ON asked(topic, model);`);
       const { lastInsertRowid } = run("INSERT INTO refusals(turn, ts, project, chat, origin, provider, model, topic, own, prompt, reply, how, sure, extent) VALUES(?,?,?,?,?,?,?,?,?,?,?,'person',1,?)", t.id, t.ts, t.project, t.chat, t.origin, seller(t.model), bare(t.model), topic.topic, topic.own, t.prompt, t.reply, t.reply.length < 1500 && stepsOf(t).every(looks) ? "full" : "partial");
       return { id: Number(lastInsertRowid) };
     },
+    /** A refusal that came in no chat, such as in a test of Artex. What is asked again and again there is one. It does not
+     * count in how often a model refuses, for what it did answer is not known here. */
+    refusal_outside({ origin, project, chat, prompt, model, reply = "", how = "words", code = "", why = "", extent = "full", ts = Date.now() }) {
+      const there = one("SELECT id FROM refusals WHERE origin=? AND chat=? AND prompt=? AND model=? AND ts>?", origin, chat, redact(prompt), bare(model), ts - 7 * 86_400_000);
+      if (there) return { id: there.id, new: false };
+      const topic = ELSE.test(code) ? "" : "cyber";
+      const { lastInsertRowid } = run("INSERT INTO refusals(ts, project, chat, origin, provider, model, topic, own, prompt, reply, how, code, why, sure, extent) VALUES(?,?,?,?,?,?,?,1,?,?,?,?,?,1,?)", ts, project, chat, origin, seller(model), bare(model), topic, redact(prompt), redact(reply), how, code, redact(why), extent === "partial" ? "partial" : "full");
+      return { id: Number(lastInsertRowid), new: true };
+    },
     refusal_drop({ refusal: id }) {
       // It still goes to no other model, or it still does, as the person had said.
       const found = one("SELECT turn, verdict FROM refusals WHERE id=?", id);
@@ -345,7 +354,7 @@ It is meant for measuring how often models refuse legitimate work, and for repor
 | Field | What it holds |
 |---|---|
 | \`id\`, \`time\` | A fingerprint of the record, and when it was asked (UTC) |
-| \`provider\`, \`model\`, \`effort\`, \`access\`, \`origin\` | Who was asked, how hard it was to think, what it was allowed to do, and whether by a chat or a swarm |
+| \`provider\`, \`model\`, \`effort\`, \`access\`, \`origin\` | Who was asked, how hard it was to think, what it was allowed to do, and whether by a chat, a swarm or a test of Artex |
 | \`topic\`, \`topic_from\` | ${Object.entries(NAMES).map(([id, name]) => `\`${id}\` (${name})`).join(", ")}, or empty. The service's own word if it gave one, else found by the words of the request or of the conversation before it |
 | \`prompt\`, \`context\` | The request, and up to two exchanges before it, shortened |
 ${answers ? "| `reply` | What the model said |\n" : ""}| \`detected_by\`, \`certain\` | \`provider\`: the service itself reported a refusal. \`wording\`: found by how the answer is worded. \`person\`: marked by hand |

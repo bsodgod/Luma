@@ -215,7 +215,7 @@ const drawStrip = () => {
   if (h_?.plan) one("steps", aheadLine(h_.plan), aheadSheet, h_.plan.go && h_.plan.again ? "" : "wait");
   if (h_?.todo) one("steps", h_.todo.line, todoSheet);
   if (h_?.aside) one("side", h_.aside.busy ? `On the side: ${own(h_.aside.question)}` : h_.aside.error ? "The side question got no answer" : `Answered on the side: ${own(h_.aside.question)}`, sideSheet);
-  if (h_?.shortening) one("squeeze", h_.clearing ? "Clearing out old tool output." : "Shortening the chat. The model writes a summary of its beginning.", null, "busy");
+  if (h_?.shortening) one("squeeze", h_.clearing ? "Clearing out old tool output." : "Compacting the chat. The model writes a summary of its beginning.", null, "busy");
   if (h_?.notice) one("squeeze", h_.notice, null, "whole");
   if (h_?.left) one("undo", `${many(h_.left, "message")} left out, because the PC went back in this chat`, null);
   const n = (h_?.given?.length ?? 0) + (h_?.waiting?.length ?? 0);
@@ -402,6 +402,7 @@ const drawSaid = (s, m, i) => {
     if (s.open && s.seen !== m.steps + m.did) readSteps(s, i);
   }
   if (m.reply.trim()) it.append(markdown(m.reply.trim()));
+  if (m.made?.length) it.append(...madeUnder(s, m.made, id, i));
   if (m.crew?.length) it.append(crewCard(m.crew, id));
   if (m.live && !m.ask) it.append(make("div", "busy", "Working"));
   if (m.why || m.error) it.append(h("div", "bad", m.why || m.error));
@@ -497,7 +498,7 @@ const chatMenu = () => sheet(head.title, (body, one) => {
   const id = chat(), h_ = head, busy = h_.running || h_.loading || h_.shortening, next = f => () => shut(f);
   const pinIt = line(async () => { if (await press(pinIt, () => act("chat.pin", { chat: id, on: !h_.pinned }))) shutOnly(one); }, h_.pinned ? "Unpin" : "Pin to the top", "", { before: icon("pin"), kind: "menu" });
   const clear = line(async () => { if (await press(clear, () => act("chat.clear", { chat: id }))) shutOnly(one); }, "Clear out old tool output", `What commands and files gave back goes. So do older thinking, long blocks of code, and long texts between tags, such as skills or rules, also yours. Other words stay, and the model can look up most of what went.${h_.by_use ? " Your next message costs more once, because the model reads the chat anew." : ""}`, { before: icon("squeeze"), kind: "menu" });
-  const squeeze = menuLine("squeeze", "Shorten to a summary", next(() => writing("Shorten this chat", { label: "What has to stay in the summary", hint: "What has to stay in it, such as all addresses and names. You can leave this empty.", rows: 3, yes: "Shorten", of: id }, text => act("chat.shorten", { chat: id, text }))), `The model writes a summary of its beginning. You can say what has to stay in it. It is kept in the Vault too. ${h_.cost ?? ""}`.trim());
+  const squeeze = menuLine("squeeze", "Compact", next(() => writing("Compact this chat", { label: "What has to stay in the summary", hint: "What has to stay in it, such as all addresses and names. You can leave this empty.", rows: 3, yes: "Compact", of: id }, text => act("chat.shorten", { chat: id, text }))), `The model writes a summary of its beginning. You can say what has to stay in it. It is kept in the Vault too. ${h_.cost ?? ""}`.trim());
   clear.disabled = squeeze.disabled = busy || !!h_.why;
   put(body, ...[
     h_.full != null && h("div", "fill", h("span", "small", `${Math.round(h_.full)}% full`), meter(h_.full, h_.color)),

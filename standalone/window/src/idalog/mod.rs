@@ -722,7 +722,7 @@ mod tests {
     #[test]
     fn a_change_says_what_was_set() {
         let of = |sort: &str, new: &str| title(&Change { sort: sort.into(), new: new.into(), tool: "idb_save".into(), ..Default::default() });
-        assert_eq!([of("names", "Take\nDamage"), of("scripts", "x"), of("other", " ")], ["Take Damage", "Ran a script", "idb_save"]);
+        assert_eq!([of("names", "Take\nAmount"), of("scripts", "x"), of("other", " ")], ["Take Amount", "Ran a script", "idb_save"]);
         assert_eq!([Some("Old"), None].map(|before| title(&Change { sort: "names".into(), before: before.map(String::from), tool: "take back".into(), ..Default::default() })), ["IDA's own name", "take back"]);
         assert_eq!(unsure(&Change { sort: "scripts".into(), none: true, ..Default::default() }), None);
         let doubt = |sort: &str, ok, why: &str| unsure(&Change { sort: sort.into(), ok, why: why.into(), ..Default::default() });
@@ -742,7 +742,7 @@ mod tests {
     #[test]
     fn a_call_names_its_database_in_many_ways() {
         let of = |args: serde_json::Value| database(&args, "IDA");
-        assert_eq!([of(json!({ "database": "D:\\Games\\A.i64" })), of(json!({ "db_id": 7 })), of(json!({ "sessionId": "X", "addr": "1" }))], ["d:/games/a.i64", "7", "x"]);
+        assert_eq!([of(json!({ "database": "D:\\Demos\\A.i64" })), of(json!({ "db_id": 7 })), of(json!({ "sessionId": "X", "addr": "1" }))], ["d:/demos/a.i64", "7", "x"]);
         assert_eq!([of(json!({ "database": "" })), of(json!({ "databases": "x", "id": "y", "database": ["z"] })), of(json!(null))], ["the open database of ida"; 3]);
     }
 

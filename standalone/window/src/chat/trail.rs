@@ -10,8 +10,9 @@ use crate::{Page, Luma};
 use gpui_kit::base::SelectableText;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::text::{RangeHighlight, RenderedText, TextViewState};
-use gpui_kit::component::{Disableable as _, IconName, Sizable as _};
+use gpui_kit::component::{Disableable as _, Icon, IconName, Sizable as _};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use std::borrow::Cow;
@@ -702,6 +703,29 @@ impl Luma {
             Some(end) => text.reveal_range(end..end),
             None => text,
         }
+    }
+
+    /// The button that lists what the person asked, from which each leads back to its answer.
+    pub fn trail_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let chat = self.chat().filter(|c| !c.loading && c.known.origin != crate::chief::FEATURE.id)?;
+        let all: Vec<_> = chat.own_messages().map(|(i, m)| (i, SharedString::from(first_line(&m.prompt)))).collect();
+        let (n, reading, view, high) = (all.len(), self.trail_reading(cx), cx.entity(), Room::now().high * 0.6);
+        if n == 0 {
+            return None;
+        }
+        let list = move |menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
+            all.iter().enumerate().fold(menu.max_h(px(high)).scrollable(true), |menu, (k, (i, words))| {
+                let (i, words, view) = (*i, words.clone(), view.clone());
+                let name = words.clone();
+                let line = PopupMenuItem::element(move |_, _| row().w(px(320.)).gap_2().child(small().flex_none().w(px(22.)).text_size(px(11.)).child(format!("{}", k + 1))).child(div().flex_1().min_w_0().truncate().child(words.clone())));
+                menu.item(line.accessibility_label(name).checked(Some(i) == reading).on_click(move |_, window, cx| view.update(cx, |this, cx| {
+                    this.trail_to(i, window, cx);
+                    this.show_found(i, cx);
+                })))
+            })
+        };
+        let icon = Icon::empty().path("icons/list.svg");
+        Some(Button::new("prompts").ghost().small().icon(icon).label(format!("Prompts {n}")).tooltip("What you asked in this chat. Click one to go back to it.").accessibility_label("What you asked").dropdown_menu(list).into_any_element())
     }
 
     /// The strokes at the right edge, one for each message of the person's, and the list that they open into.

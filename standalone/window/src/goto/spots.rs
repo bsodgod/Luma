@@ -244,7 +244,7 @@ impl Scan<'_> {
         vec![Place { said: said.into(), at, ..self.from.clone() }]
     }
 
-    /// "game.exe+0x1A2B30" at the start of a text, and how long it is.
+    /// "demo.exe+0x1A2B30" at the start of a text, and how long it is.
     fn counted_from(&self, rest: &str) -> Option<(usize, Vec<Place>)> {
         self.known.programs.iter().find_map(|name| {
             let after = rest.get(..name.len()).filter(|own| own.eq_ignore_ascii_case(name)).and_then(|_| rest[name.len()..].strip_prefix('+'))?;
@@ -429,19 +429,19 @@ pub fn told(text: &str) -> Vec<Prog> {
 pub(super) mod tests {
     use super::*;
 
-    pub fn game() -> Prog {
-        Prog { program: "game.exe".into(), sum: "3f2a9c01b7de".into(), database: "D:\\work\\game.exe.i64".into(), base: 0x1_4000_0000, end: 0x1_4800_0000 }
+    pub fn demo() -> Prog {
+        Prog { program: "demo.exe".into(), sum: "3f2a9c01b7de".into(), database: "D:\\work\\demo.exe.i64".into(), base: 0x1_4000_0000, end: 0x1_4800_0000 }
     }
 
     fn known() -> Known {
         let small = Prog { program: "small.bin".into(), database: "D:\\work\\small.bin.i64".into(), end: 0x20000, ..Default::default() };
-        let hit = Place::finding("CPlayer::TakeDamage", "game.exe", "1.0.3 3f2a9c01b7de", "0x1A2B30", "").unwrap();
-        let update = Place::finding("Update", "game.exe", "1.0.3 3f2a9c01b7de", "0x2000", "").unwrap();
+        let hit = Place::finding("CReader::TakeAmount", "demo.exe", "1.0.3 3f2a9c01b7de", "0x1A2B30", "").unwrap();
+        let update = Place::finding("Update", "demo.exe", "1.0.3 3f2a9c01b7de", "0x2000", "").unwrap();
         Known {
-            progs: vec![game(), small],
-            programs: Rc::new(vec!["game.exe".into(), "small.bin".into()]),
+            progs: vec![demo(), small],
+            programs: Rc::new(vec!["demo.exe".into(), "small.bin".into()]),
             names: Rc::new([hit, update].into_iter().map(|p| (p.said.clone(), vec![p])).collect()),
-            points: Rc::new([("game.exe".to_string(), 0x1A2B30), (String::new(), 0x4567)].into()),
+            points: Rc::new([("demo.exe".to_string(), 0x1A2B30), (String::new(), 0x4567)].into()),
         }
     }
 
@@ -466,8 +466,8 @@ pub(super) mod tests {
             ("call sub_1401a2b30(a1)", &["sub_1401a2b30"]),
             ("see `sub_1401A2B30()` there", &["`sub_1401A2B30()`"]),
             ("`mov rax, 0x1401A2B30`", &["`mov rax, 0x1401A2B30`"]),
-            ("game.exe+0x1A2B30", &["game.exe+0x1A2B30"]),
-            ("Game.exe+1A2B30 is", &["Game.exe+1A2B30"]),
+            ("demo.exe+0x1A2B30", &["demo.exe+0x1A2B30"]),
+            ("Demo.exe+1A2B30 is", &["Demo.exe+1A2B30"]),
             ("the function 0x1234 does", &["0x1234"]),
             ("**Address:** `0x1234`", &["`0x1234`"]),
             ("something at 0x4567", &["0x4567"]),
@@ -475,9 +475,9 @@ pub(super) mod tests {
             ("# About 0x1401A2B30", &["0x1401A2B30"]),
             ("- 0x1401A2B30-0x1401A2B40", &["0x1401A2B30", "0x1401A2B40"]),
             ("from 0x1401A2B30\u{2013}0x1401A2B40", &["0x1401A2B30", "0x1401A2B40"]),
-            ("CPlayer::TakeDamage is called", &["CPlayer::TakeDamage"]),
-            ("CPlayer::TakeDamage+0x20", &["CPlayer::TakeDamage"]),
-            ("**CPlayer::TakeDamage()**", &["CPlayer::TakeDamage"]),
+            ("CReader::TakeAmount is called", &["CReader::TakeAmount"]),
+            ("CReader::TakeAmount+0x20", &["CReader::TakeAmount"]),
+            ("**CReader::TakeAmount()**", &["CReader::TakeAmount"]),
             ("`Update` runs each frame", &["`Update`"]),
             ("qword_1401A2B30, jpt_1401A2B30", &["qword_1401A2B30", "jpt_1401A2B30"]),
             ("> 0x1401A2B30", &["0x1401A2B30"]),
@@ -487,7 +487,7 @@ pub(super) mod tests {
         for (text, found) in table {
             assert_eq!(words(text, &known), found, "{text}");
         }
-        let one = Known { progs: vec![game()], ..known };
+        let one = Known { progs: vec![demo()], ..known };
         assert_eq!(words("RVA 0x1A2B30", &one), ["0x1A2B30"]);
         assert_eq!(places("RVA: `0x1A2B30`", &one, &from())[0][0].at, At::Rva(0x1A2B30));
     }
@@ -498,11 +498,11 @@ pub(super) mod tests {
         let sum = "3f2a9c01b7de".repeat(5) + "abcd";
         let table = [
             "0x1000 bytes", "0x1401A2B30 bytes", "`0x1401A2B30` bytes", "0x1401A2B30%", "0x80070005", "0xFFFFFFFF", "0x140000000", "0x140010000", "0x150000001", "0x7FF6A1B20010", "at 0x1A0", "function 0x1A0", "address 0x7FFFFFF1",
-            "something at 0x1234", "offset 0x1A2B30", "size: 0x1401A2B30", "**Size:** 0x1401A2B30", "x = 0x1401A2B30", "TakeDamage + 0x1401A2B30", "1401A2B30", "byte_added", "word_face", "sub_abcdef", "nullsub_12",
-            "TakeDamage", "Update the page", "UPDATE", "Upda", "other.dll+0x1234", "other.dll+0x1401A2B30", &sum, "550e8400-e29b-41d4-a716-446655440000", "#0x1401A2B30", "?sub_1401A2B30@@YAXXZ", "my_sub_1401A2B30",
+            "something at 0x1234", "offset 0x1A2B30", "size: 0x1401A2B30", "**Size:** 0x1401A2B30", "x = 0x1401A2B30", "TakeAmount + 0x1401A2B30", "1401A2B30", "byte_added", "word_face", "sub_abcdef", "nullsub_12",
+            "TakeAmount", "Update the page", "UPDATE", "Upda", "other.dll+0x1234", "other.dll+0x1401A2B30", &sum, "550e8400-e29b-41d4-a716-446655440000", "#0x1401A2B30", "?sub_1401A2B30@@YAXXZ", "my_sub_1401A2B30",
             "```\n0x1401A2B30\n```", "    0x1401A2B30", "[0x1401A2B30](a)", "[see](https://a.example/0x1401A2B30)", "https://a.example/?at=0x1401A2B30", "<https://a.example/0x1401A2B30>", "<b title=\"0x1401A2B30\">",
-            "C:\\work\\sub_1401A2B30.txt", "sub_1401A2B30.txt", "work/sub_1401A2B30", "sub_1401A2B30/notes.md", "RVA 0x1A2B30", "Other::CPlayer::TakeDamage", "CPlayer::TakeDamage::Inner", "Other<int>::CPlayer::TakeDamage",
-            "`0x1401A2B30, 0x1401A2B40`", "0x1401A2B30zz", "0x11111111111111111", "sub_", "game.exe+", "game.exe+0x1zz", "my-game.exe+0x1A2B30",
+            "C:\\work\\sub_1401A2B30.txt", "sub_1401A2B30.txt", "work/sub_1401A2B30", "sub_1401A2B30/notes.md", "RVA 0x1A2B30", "Other::CReader::TakeAmount", "CReader::TakeAmount::Inner", "Other<int>::CReader::TakeAmount",
+            "`0x1401A2B30, 0x1401A2B40`", "0x1401A2B30zz", "0x11111111111111111", "sub_", "demo.exe+", "demo.exe+0x1zz", "my-demo.exe+0x1A2B30",
         ];
         for text in table {
             assert_eq!(words(text, &known), [""; 0], "{text}");
@@ -519,12 +519,12 @@ pub(super) mod tests {
 
     #[test]
     fn each_named_program_has_an_answer_of_its_own() {
-        let about = |from: &Place| places("0x1401A2B30, Game.exe+0x10 and small.bin+0x10", &known(), from).into_iter().map(|p| (p[0].about.clone(), p[0].build.clone())).collect::<Vec<_>>();
+        let about = |from: &Place| places("0x1401A2B30, Demo.exe+0x10 and small.bin+0x10", &known(), from).into_iter().map(|p| (p[0].about.clone(), p[0].build.clone())).collect::<Vec<_>>();
         let pair = |about: &str, build: &str| (about.to_string(), build.to_string());
-        assert_eq!(about(&from()), [pair("chat:one", ""), pair("chat:one game.exe", ""), pair("chat:one small.bin", "")]);
+        assert_eq!(about(&from()), [pair("chat:one", ""), pair("chat:one demo.exe", ""), pair("chat:one small.bin", "")]);
         // In a finding, what it says of its own program is no word about another one.
-        let own = "build:game.exe 1.0.3 3f2a9c01b7de";
-        assert_eq!(about(&Place::of("game.exe", "1.0.3 3f2a9c01b7de")), [pair(own, "1.0.3 3f2a9c01b7de"), pair(own, "1.0.3 3f2a9c01b7de"), pair("build:small.bin", "")]);
+        let own = "build:demo.exe 1.0.3 3f2a9c01b7de";
+        assert_eq!(about(&Place::of("demo.exe", "1.0.3 3f2a9c01b7de")), [pair(own, "1.0.3 3f2a9c01b7de"), pair(own, "1.0.3 3f2a9c01b7de"), pair("build:small.bin", "")]);
     }
 
     #[test]
@@ -552,23 +552,23 @@ pub(super) mod tests {
     #[test]
     fn what_a_finding_and_a_change_say_themselves() {
         let at = |p: Option<Place>| p.map(|p| (p.at, p.program, p.about));
-        let game = |at| Some((at, "game.exe".to_string(), "build:game.exe 1.0.3".to_string()));
-        assert_eq!(at(Place::finding("A", "game.exe", "1.0.3", "0x1A2B30", "")), game(At::Rva(0x1A2B30)));
-        assert_eq!(at(Place::finding("A", "game.exe", "1.0.3", "", "0x1401A2B30")), game(At::Ea { ea: 0x1401A2B30, base: 0 }));
-        assert_eq!(at(Place::finding("A", "game.exe", "1.0.3", "", "")), None);
-        let db = |ea, base| Some((At::Ea { ea, base }, "game.exe".to_string(), "db:D:\\work\\game.exe.i64".to_string()));
-        assert_eq!(at(Place::change("A", "0x1401A2B30", Some(0x140000000), "D:\\work\\game.exe.i64")), db(0x1401A2B30, 0x140000000));
-        assert_eq!(at(Place::change("A", "sub_1401A2B30", None, "D:\\work\\game.exe.i64")), db(0x1401A2B30, 0));
-        for none in ["", "1401A2B30", "TakeDamage"] {
-            assert_eq!(Place::change("A", none, None, "game.exe.i64"), None, "{none}");
+        let demo = |at| Some((at, "demo.exe".to_string(), "build:demo.exe 1.0.3".to_string()));
+        assert_eq!(at(Place::finding("A", "demo.exe", "1.0.3", "0x1A2B30", "")), demo(At::Rva(0x1A2B30)));
+        assert_eq!(at(Place::finding("A", "demo.exe", "1.0.3", "", "0x1401A2B30")), demo(At::Ea { ea: 0x1401A2B30, base: 0 }));
+        assert_eq!(at(Place::finding("A", "demo.exe", "1.0.3", "", "")), None);
+        let db = |ea, base| Some((At::Ea { ea, base }, "demo.exe".to_string(), "db:D:\\work\\demo.exe.i64".to_string()));
+        assert_eq!(at(Place::change("A", "0x1401A2B30", Some(0x140000000), "D:\\work\\demo.exe.i64")), db(0x1401A2B30, 0x140000000));
+        assert_eq!(at(Place::change("A", "sub_1401A2B30", None, "D:\\work\\demo.exe.i64")), db(0x1401A2B30, 0));
+        for none in ["", "1401A2B30", "TakeAmount"] {
+            assert_eq!(Place::change("A", none, None, "demo.exe.i64"), None, "{none}");
         }
         assert_eq!([sum("1.0.3 3f2a9c01b7de"), sum("1.0.3"), sum("")], ["3f2a9c01b7de", "", ""]);
     }
 
     #[test]
     fn what_the_plugin_wrote_is_read_again() {
-        let text = format!("Hello\n\nAbout check_it in game.exe, which is open in IDA.\n\n- Address: 0x140001230\n- Image base: 0x140000000, so it is 0x1230 from there\n- Database: game.exe.i64\n- SHA-256 of the program: {}\n\n```c\n```", "AB".repeat(32));
-        assert_eq!(told(&text), [Prog { program: "game.exe".into(), sum: "abababababab".into(), database: "game.exe.i64".into(), base: 0x140000000, end: 0x150000000 }]);
+        let text = format!("Hello\n\nAbout check_it in demo.exe, which is open in IDA.\n\n- Address: 0x140001230\n- Image base: 0x140000000, so it is 0x1230 from there\n- Database: demo.exe.i64\n- SHA-256 of the program: {}\n\n```c\n```", "AB".repeat(32));
+        assert_eq!(told(&text), [Prog { program: "demo.exe".into(), sum: "abababababab".into(), database: "demo.exe.i64".into(), base: 0x140000000, end: 0x150000000 }]);
         assert_eq!(told("- SHA-256 of the program: x"), []);
         // How long the program is comes later, from the window that has it open.
         for end in [0x140020000, 0x158000000] {
@@ -583,11 +583,11 @@ pub(super) mod tests {
 
     #[test]
     fn a_program_is_known_better_with_time() {
-        let mut one = Prog::named("d:/work/GAME.exe", None);
-        assert!(one.same(&game()) && one.learn(&game()) && !one.learn(&game()));
+        let mut one = Prog::named("d:/work/DEMO.exe", None);
+        assert!(one.same(&demo()) && one.learn(&demo()) && !one.learn(&demo()));
         assert_eq!((one.sum.as_str(), one.base, one.end), ("3f2a9c01b7de", 0x140000000, 0x148000000));
-        assert!(!Prog::named("game.exe.i64", None).same(&game()));
-        assert!(!game().same(&Prog { sum: "9be1c07a52d3".into(), ..game() }));
+        assert!(!Prog::named("demo.exe.i64", None).same(&demo()));
+        assert!(!demo().same(&Prog { sum: "9be1c07a52d3".into(), ..demo() }));
         assert_eq!(Prog::named("D:\\a\\b.i64", Some(0x1000)).end, 0x10001000);
     }
 
@@ -596,7 +596,7 @@ pub(super) mod tests {
     fn a_sly_text_is_no_wait() {
         let runs = (1..=66).map(|n| "`".repeat(n) + " ").collect::<String>();
         let (runs, known) = (format!("{}{runs}", "[".repeat(70)), known());
-        for piece in [&*runs, "[", "[ ", "[`", "`[a](", "<a ", "![", "\\[", "0x1401A2B30 [", "game.exe+"] {
+        for piece in [&*runs, "[", "[ ", "[`", "`[a](", "<a ", "![", "\\[", "0x1401A2B30 [", "demo.exe+"] {
             let text = piece.repeat(LONGEST / piece.len());
             for (long, most) in [(LONGEST, 700), (3990, 40)] {
                 let began = std::time::Instant::now();
@@ -611,7 +611,7 @@ pub(super) mod tests {
     #[test]
     fn no_text_breaks_it() {
         let known = known();
-        let pieces = ["0x", "1401A2B30", "sub_", "`", "``", "[", "](", ")", "<", ">", "\\", "::", "~", "+", "game.exe", " ", "\n", "|", "ä", "€", "\u{1F600}", "?", ".", "/", "%", "*", "CPlayer::TakeDamage", "Update", "rva ", "http://", "!", "#"];
+        let pieces = ["0x", "1401A2B30", "sub_", "`", "``", "[", "](", ")", "<", ">", "\\", "::", "~", "+", "demo.exe", " ", "\n", "|", "ä", "€", "\u{1F600}", "?", ".", "/", "%", "*", "CReader::TakeAmount", "Update", "rva ", "http://", "!", "#"];
         let mut seed = 7u64;
         for _ in 0..4000 {
             let mut text = String::new();

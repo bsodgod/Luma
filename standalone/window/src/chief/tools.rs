@@ -189,9 +189,9 @@ mod tests {
 
     #[test]
     fn what_the_model_gives_is_read() {
-        let chat = json!({ "folder": " game ", "title": "Fix\nthe  crash", "task": "/clear all", "access": "ask" });
-        assert_eq!(wish("start_chat", &chat), Ok(Wish::Start(Order { folder: "game".into(), title: "Fix the crash".into(), task: "/clear all".into(), model: None, mode: Mode::Ask, agents: None })));
-        let swarm = json!({ "folder": "game", "goal": "Look for bugs", "size": 4, "access": "read" });
+        let chat = json!({ "folder": " demo ", "title": "Fix\nthe  crash", "task": "/clear all", "access": "ask" });
+        assert_eq!(wish("start_chat", &chat), Ok(Wish::Start(Order { folder: "demo".into(), title: "Fix the crash".into(), task: "/clear all".into(), model: None, mode: Mode::Ask, agents: None })));
+        let swarm = json!({ "folder": "demo", "goal": "Look for bugs", "size": 4, "access": "read" });
         assert!(matches!(wish("start_swarm", &swarm), Ok(Wish::Start(Order { agents: Some(4), mode: Mode::Read, .. }))));
         assert_eq!(wish("read_result", &json!({ "id": "a", "part": 3 })), Ok(Wish::Read { id: "a".into(), part: 2 }));
         assert_eq!(wish("read_result", &json!({ "id": "a", "part": 0 })), Ok(Wish::Read { id: "a".into(), part: 0 }));
@@ -217,14 +217,14 @@ mod tests {
 
     #[test]
     fn a_folder_is_found_by_its_name_or_path() {
-        let folders: Vec<String> = ["C:\\work\\Game", "D:\\old\\tools", "D:\\new\\tools"].map(String::from).into();
-        assert_eq!(names(&folders).into_iter().map(|n| n.0).collect::<Vec<_>>(), ["Game", "D:\\old\\tools", "D:\\new\\tools"]);
-        assert_eq!(which(&folders, "game"), Ok(&folders[0]));
-        assert_eq!(which(&folders, "c:/work/game/"), Ok(&folders[0]));
+        let folders: Vec<String> = ["C:\\work\\Demo", "D:\\old\\tools", "D:\\new\\tools"].map(String::from).into();
+        assert_eq!(names(&folders).into_iter().map(|n| n.0).collect::<Vec<_>>(), ["Demo", "D:\\old\\tools", "D:\\new\\tools"]);
+        assert_eq!(which(&folders, "demo"), Ok(&folders[0]));
+        assert_eq!(which(&folders, "c:/work/demo/"), Ok(&folders[0]));
         assert_eq!(which(&folders, "D:\\new\\tools"), Ok(&folders[2]));
         assert!(which(&folders, "tools").unwrap_err().contains("more than one"));
         // A folder the person never opened is not to be had, also not by a way around.
-        for other in ["C:\\work", "C:\\work\\Game\\..\\..\\Windows", "..", ""] {
+        for other in ["C:\\work", "C:\\work\\Demo\\..\\..\\Windows", "..", ""] {
             assert!(which(&folders, other).unwrap_err().contains("no folder"), "{other}");
         }
     }

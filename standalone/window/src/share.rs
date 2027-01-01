@@ -364,11 +364,6 @@ impl Luma {
     /// Runs after the state was read again.
     pub fn sync_share(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {}
 
-    /// The buttons at the right of the page's title.
-    pub fn share_actions(&self, _cx: &mut Context<Self>) -> Option<AnyElement> {
-        None
-    }
-
     /// Asks for the export and hands over its text, if the dialog that asked is still open.
     fn read_export(&mut self, window: &mut Window, cx: &mut Context<Self>, then: impl FnOnce(&mut Self, String, &mut Window, &mut Context<Self>) + 'static) {
         self.share.asked += 1;
@@ -485,12 +480,12 @@ impl Luma {
         cx.notify();
     }
 
-    pub fn share_page(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub fn share_page(&self, cx: &mut Context<Self>) -> Div {
         let kept = |row: Div| row.border_b_1().border_color(rgb(LINE)).px_1();
         let export = button("export", "Export JSON").primary().on_click(cx.listener(|this, _, window, cx| this.export_config(window, cx)));
         let import = button("import-json", "Import JSON").outline().on_click(cx.listener(|this, _, window, cx| this.import_config(window, cx)));
         let version = format!("Version {}{} · ", env!("CARGO_PKG_VERSION"), if self.loaded { format!(" with core {}", self.state.version) } else { String::new() });
-        let page = col()
+        col()
             .child(section("Routes and MCP servers", div()).pt_0())
             .child(kept(setting("Export configuration JSON", "Share category routes, settings, notes and MCP templates. Known forms of keys, emails and paths are blanked; notes are cut at 4,000 characters.", export)))
             .child(kept(setting("Import configuration JSON", "Paste a friend's routing & MCP JSON without touching your own accounts or secrets. You see what changes first.", import)))
@@ -499,8 +494,7 @@ impl Luma {
             .child(section("Old chats", div()))
             .children(self.old_part(cx).into_iter().map(kept))
             .child(section("About", div()))
-            .child(kept(setting("Luma", format!("{version}Made by bsodgod · MIT license"), div())));
-        scrolled("share", page)
+            .child(kept(setting("Luma", format!("{version}Made by bsodgod · MIT license"), div())))
     }
 
     pub fn share_form(&self, cx: &mut Context<Self>) -> Option<AnyElement> {

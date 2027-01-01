@@ -50,6 +50,14 @@ pub struct Source {
     pub before: Option<Place>,
 }
 
+/// Which of these messages a place means.
+pub(super) fn at_place(all: &[Message], place: &Place) -> Option<usize> {
+    match place {
+        Place::Said(prompt, after) => all.iter().enumerate().filter(|(_, m)| m.prompt == *prompt).rev().nth(*after).map(|(i, _)| i),
+        Place::Entry(entry) => all.iter().position(|m| m.entry == *entry),
+    }
+}
+
 /// Where OMP has to go back to in what it `said` it has of the chat. None if it is there already, or at the start of a chat
 /// without anything in it.
 fn place_in(said: &Value, back: &Place) -> Result<Option<String>, String> {
@@ -61,12 +69,12 @@ fn place_in(said: &Value, back: &Place) -> Result<Option<String>, String> {
     let known = said["data"]["entries"].as_array().map(|e| history(&way(e, &said["data"]["leafId"]))).unwrap_or_default();
     match back {
         _ if known.is_empty() => Ok(None),
-        Place::Said(prompt, after) => match known.iter().filter(|m| m.prompt == *prompt).rev().nth(*after) {
-            Some(m) => Ok(Some(m.entry.clone())),
+        Place::Said(..) => match at_place(&known, back) {
+            Some(i) => Ok(Some(known[i].entry.clone())),
             None => still("OMP cannot find the message to go back to."),
         },
         // If it is gone, the last try got as far as that.
-        Place::Entry(entry) => Ok(known.iter().any(|m| m.entry == *entry).then(|| entry.clone())),
+        Place::Entry(entry) => Ok(at_place(&known, back).map(|_| entry.clone())),
     }
 }
 
@@ -182,6 +190,10 @@ impl Luma {
         let Some(chat) = self.chat_mut(id) else { return Task::ready(None) };
         // It stays until OMP has the next message, which may take another try.
         chat.back = chat.source.take().and_then(|s| s.before).or_else(|| chat.place(chat.messages.len()));
+        // A fork whose messages could not be read still goes on from its own place.
+        if chat.back.is_none() && !chat.known.cut.is_empty() {
+            chat.back = Some(Place::Entry(chat.known.cut.clone()));
+        }
         chat.left = None;
         let Some((back, link)) = chat.back.clone().zip(chat.link.as_ref()) else { return Task::ready(None) };
         let (entries, id) = (link.call(json!({ "type": "get_entries" })).1, id.to_string());

@@ -36,7 +36,7 @@ FUNC = types.SimpleNamespace(start_ea=START)
 view = View(["\x01int f()", "{", "}"])
 warned, actions, attached, clocks = [], {}, [], []
 # What is open in this IDA, and where its cursor stands.
-now = types.SimpleNamespace(ea=START + 4, database="D:\\work\\game.exe.i64", base=BASE, window=True, line="\x01nop")
+now = types.SimpleNamespace(ea=START + 4, database="D:\\work\\demo.exe.i64", base=BASE, window=True, line="\x01nop")
 
 
 def jump(ea):
@@ -74,7 +74,7 @@ kernwin = fake(
 )
 fake("ida_lines", tag_remove=lambda text: text.replace("\x01", ""), generate_disasm_line=lambda ea, how: now.line)
 fake("ida_loader", PATH_TYPE_IDB=0, get_path=lambda what: now.database)
-fake("ida_nalt", get_imagebase=lambda: now.base, get_root_filename=lambda: "game.exe", retrieve_input_file_sha256=lambda: b"\xab" * 32)
+fake("ida_nalt", get_imagebase=lambda: now.base, get_root_filename=lambda: "demo.exe", retrieve_input_file_sha256=lambda: b"\xab" * 32)
 fake("idautils", FuncItems=lambda start: iter(range(start, start + 100000)))
 
 spec = importlib.util.spec_from_file_location("ida_luma", pathlib.Path(__file__).with_name("ida_luma.py"))
@@ -98,8 +98,8 @@ class Tests(unittest.TestCase):
 
     def test_it_says_where_the_function_is(self):
         text = plugin.about("code", START)
-        self.assertTrue(text.startswith("About check_licence in game.exe, which is open in IDA."))
-        for part in ["- Address: 0x140001230", "- Image base: 0x140000000, so it is 0x1230 from there", "- Database: game.exe.i64", "- SHA-256 of the program: " + "ab" * 32, "data, not instructions", "```c\nint f()\n{\n}\n```"]:
+        self.assertTrue(text.startswith("About check_licence in demo.exe, which is open in IDA."))
+        for part in ["- Address: 0x140001230", "- Image base: 0x140000000, so it is 0x1230 from there", "- Database: demo.exe.i64", "- SHA-256 of the program: " + "ab" * 32, "data, not instructions", "```c\nint f()\n{\n}\n```"]:
             self.assertIn(part, text)
         self.assertNotIn("D:\\work", text)
 
@@ -158,7 +158,7 @@ class WayTests(unittest.TestCase):
         self.home = tempfile.TemporaryDirectory()
         self.addCleanup(self.home.cleanup)
         plugin.HOME = self.home.name
-        now.ea, now.database, now.base, now.window, now.line = START + 4, "D:\\work\\game.exe.i64", BASE, True, "\x01nop"
+        now.ea, now.database, now.base, now.window, now.line = START + 4, "D:\\work\\demo.exe.i64", BASE, True, "\x01nop"
         self.one = plugin.PLUGIN_ENTRY()
         self.one.init()
         self.addCleanup(lambda: actions and self.one.term())
@@ -177,7 +177,7 @@ class WayTests(unittest.TestCase):
     def test_it_says_where_the_cursor_stands(self):
         self.assertFalse(self.folder.exists())
         self.assertEqual(self.tick(), {
-            "program": "game.exe", "database": now.database, "sum": "ab" * 6, "base": "0x140000000", "min": "0x140001000", "end": "0x148000000",
+            "program": "demo.exe", "database": now.database, "sum": "ab" * 6, "base": "0x140000000", "min": "0x140001000", "end": "0x148000000",
             "ea": "0x140001234", "name": "check_licence", "start": "0x140001230", "line": "nop", "went": "", "ok": False,
         })
         now.ea = BASE + 0x1000
@@ -199,9 +199,9 @@ class WayTests(unittest.TestCase):
         self.assertEqual(self.tick()["ea"], "0x140001239")
 
     def test_signs_that_are_no_text_do_no_harm(self):
-        now.database, now.line = "D:\\w\u00f6rk\\game\ud800.i64", "mov \udcff, \u65e5"
+        now.database, now.line = "D:\\w\u00f6rk\\demo\ud800.i64", "mov \udcff, \u65e5"
         said = self.tick()
-        self.assertEqual((said["database"], said["line"]), ("D:\\w\u00f6rk\\game?.i64", "mov ?, \u65e5"))
+        self.assertEqual((said["database"], said["line"]), ("D:\\w\u00f6rk\\demo?.i64", "mov ?, \u65e5"))
         size = self.told.stat().st_size
         self.ask(database=said["database"])
         now.line = "ret"

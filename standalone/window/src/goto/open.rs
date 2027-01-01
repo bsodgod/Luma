@@ -152,7 +152,7 @@ pub enum By {
     Name,
 }
 
-/// Why the person has to say it. The text is what is wanted, such as "game.exe 1.0.3 3f2a9c01b7de".
+/// Why the person has to say it. The text is what is wanted, such as "demo.exe 1.0.3 3f2a9c01b7de".
 #[derive(Clone, Debug, PartialEq)]
 pub enum Why {
     /// Nothing says which program.
@@ -180,7 +180,7 @@ fn wanted(place: &Place, chat: &[Prog]) -> Vec<Prog> {
     let some = |of: &dyn Fn(&Prog) -> bool| chat.iter().filter(|p| of(p)).cloned().collect::<Vec<_>>();
     let all = match place.at {
         _ if !own.sum.is_empty() || !own.database.is_empty() => vec![],
-        // "game.exe+0x10" in a chat that knows which one that is.
+        // "demo.exe+0x10" in a chat that knows which one that is.
         _ if !own.program.is_empty() => some(&|p| place.loose() && p.program.eq_ignore_ascii_case(&own.program)),
         // A number, which has no more than the chat it stands in. Where the addresses of some programs lie is not known.
         At::Ea { ea, .. } => some(&|p| p.end == 0 || p.holds(ea)),
@@ -204,7 +204,7 @@ fn window(open: &[Here], prog: &Prog) -> Option<usize> {
 }
 
 /// Whether an answer that is about this window counts for a place. One for the numbers of a chat also tells
-/// which "game.exe" that chat means.
+/// which "demo.exe" that chat means.
 fn counts(pick: &Pick, place: &Place, here: &Here) -> bool {
     let named = || here.program.eq_ignore_ascii_case(&place.program) && place.about.strip_suffix(&*place.program.to_lowercase()).is_some_and(|rest| rest.trim_end() == pick.about);
     pick.about == place.about || place.loose() && !place.program.is_empty() && named()
@@ -394,7 +394,7 @@ pub fn came(dir: &Path, here: &Here, number: &str, patience: Duration) -> Result
 
 #[cfg(test)]
 mod tests {
-    use super::super::spots::tests::game;
+    use super::super::spots::tests::demo;
     use super::*;
     use std::fs::File;
     use std::io::{Seek as _, Write as _};
@@ -414,33 +414,33 @@ mod tests {
     #[test]
     fn the_same_program_is_found_whatever_its_file_is_called() {
         let (place, renamed) = (number(0x1401A2B30, 0x140000000), here("other.exe", ONE, "E:\\b\\other.i64"));
-        assert_eq!(choose(&place, &[game()], &[], &[renamed]), Choice::Go { at: 0, ea: 0x1401A2B30, by: By::Itself });
+        assert_eq!(choose(&place, &[demo()], &[], &[renamed]), Choice::Go { at: 0, ea: 0x1401A2B30, by: By::Itself });
         // The same name with another checksum, and a name alone.
-        assert_eq!(choose(&place, &[game()], &[], &[here("game.exe", TWO, "D:\\work\\game.exe.i64")]), Choice::Ask(Why::Closed(format!("game.exe {ONE}"))));
-        let bare = Prog { sum: String::new(), database: "game.exe.i64".into(), ..game() };
-        assert_eq!(choose(&place, &[bare], &[], &[here("game.exe", ONE, "D:\\work\\game.exe.i64")]), Choice::Ask(Why::Build("game.exe".into())));
+        assert_eq!(choose(&place, &[demo()], &[], &[here("demo.exe", TWO, "D:\\work\\demo.exe.i64")]), Choice::Ask(Why::Closed(format!("demo.exe {ONE}"))));
+        let bare = Prog { sum: String::new(), database: "demo.exe.i64".into(), ..demo() };
+        assert_eq!(choose(&place, &[bare], &[], &[here("demo.exe", ONE, "D:\\work\\demo.exe.i64")]), Choice::Ask(Why::Build("demo.exe".into())));
         // The same database, or the program beside it.
-        for file in ["d:/WORK/game.exe.i64", "D:\\work\\game.exe", "D:\\work\\game.exe.idb"] {
-            let same = Prog { sum: String::new(), database: file.into(), ..game() };
-            assert_eq!(choose(&place, &[same], &[], &[here("game.exe", ONE, "D:\\work\\game.exe.i64")]), Choice::Go { at: 0, ea: 0x1401A2B30, by: By::Itself }, "{file}");
+        for file in ["d:/WORK/demo.exe.i64", "D:\\work\\demo.exe", "D:\\work\\demo.exe.idb"] {
+            let same = Prog { sum: String::new(), database: file.into(), ..demo() };
+            assert_eq!(choose(&place, &[same], &[], &[here("demo.exe", ONE, "D:\\work\\demo.exe.i64")]), Choice::Go { at: 0, ea: 0x1401A2B30, by: By::Itself }, "{file}");
         }
     }
 
     #[test]
     fn of_two_windows_the_one_used_last_counts() {
         let place = number(0x1401A2B30, 0x140000000);
-        let open = [here("a.exe", TWO, "D:\\a.i64"), here("game.exe", ONE, "E:\\copy.i64"), here("game.exe", ONE, "D:\\work\\game.exe.i64")];
-        assert_eq!(choose(&place, &[Prog { database: String::new(), ..game() }], &[], &open), Choice::Go { at: 1, ea: 0x1401A2B30, by: By::Itself });
-        assert_eq!(choose(&place, &[game()], &[], &open), Choice::Go { at: 2, ea: 0x1401A2B30, by: By::Itself });
+        let open = [here("a.exe", TWO, "D:\\a.i64"), here("demo.exe", ONE, "E:\\copy.i64"), here("demo.exe", ONE, "D:\\work\\demo.exe.i64")];
+        assert_eq!(choose(&place, &[Prog { database: String::new(), ..demo() }], &[], &open), Choice::Go { at: 1, ea: 0x1401A2B30, by: By::Itself });
+        assert_eq!(choose(&place, &[demo()], &[], &open), Choice::Go { at: 2, ea: 0x1401A2B30, by: By::Itself });
     }
 
     #[test]
     fn an_answer_is_remembered_while_that_one_is_open() {
-        let (place, open) = (number(0x1401A2B30, 0x140000000), [here("game.exe", TWO, "D:\\new.i64"), here("small.bin", "", "D:\\small.i64")]);
+        let (place, open) = (number(0x1401A2B30, 0x140000000), [here("demo.exe", TWO, "D:\\new.i64"), here("small.bin", "", "D:\\small.i64")]);
         assert_eq!(choose(&place, &[], &[], &open), Choice::Ask(Why::Program));
         let pick = |about: &str, sum: &str, database: &str| Pick { about: about.into(), sum: sum.into(), database: database.into() };
         assert_eq!(choose(&place, &[], &[pick("chat:one", TWO, "D:\\new.i64")], &open), Choice::Go { at: 0, ea: 0x1401A2B30, by: By::Answer { other: false } });
-        assert_eq!(choose(&place, &[game()], &[pick("chat:one", TWO, "D:\\new.i64")], &open), Choice::Go { at: 0, ea: 0x1401A2B30, by: By::Answer { other: true } });
+        assert_eq!(choose(&place, &[demo()], &[pick("chat:one", TWO, "D:\\new.i64")], &open), Choice::Go { at: 0, ea: 0x1401A2B30, by: By::Answer { other: true } });
         assert_eq!(choose(&place, &[], &[pick("chat:one", TWO, "D:\\new.i64"), pick("chat:one", "", "D:\\small.i64")], &open), Choice::Go { at: 1, ea: 0x1401A2B30, by: By::Answer { other: false } });
         for other in [pick("chat:two", TWO, ""), pick("chat:one", ONE, "D:\\old.i64")] {
             assert_eq!(choose(&place, &[], &[other], &open), Choice::Ask(Why::Program));
@@ -449,102 +449,102 @@ mod tests {
 
     #[test]
     fn a_chat_about_two_programs_asks() {
-        let (place, other) = (number(0x1401A2B30, 0x140000000), Prog { sum: TWO.into(), database: "D:\\new.i64".into(), ..game() });
-        let open = [here("game.exe", ONE, "D:\\work\\game.exe.i64")];
-        assert_eq!(choose(&place, &[game(), other.clone()], &[], &open), Choice::Ask(Why::Several));
-        assert_eq!(choose(&place, &[game(), Prog { database: "E:\\x.i64".into(), ..game() }], &[], &open), Choice::Go { at: 0, ea: 0x1401A2B30, by: By::Itself });
-        assert_eq!(choose(&place, &[game()], &[], &[]), Choice::Nothing);
+        let (place, other) = (number(0x1401A2B30, 0x140000000), Prog { sum: TWO.into(), database: "D:\\new.i64".into(), ..demo() });
+        let open = [here("demo.exe", ONE, "D:\\work\\demo.exe.i64")];
+        assert_eq!(choose(&place, &[demo(), other.clone()], &[], &open), Choice::Ask(Why::Several));
+        assert_eq!(choose(&place, &[demo(), Prog { database: "E:\\x.i64".into(), ..demo() }], &[], &open), Choice::Go { at: 0, ea: 0x1401A2B30, by: By::Itself });
+        assert_eq!(choose(&place, &[demo()], &[], &[]), Choice::Nothing);
         // A name means something in each of its builds, so the one that is open is right.
-        let names: Vec<_> = [("1.0.3", ONE, "0x2000"), ("1.0.4", TWO, "0x3000")].iter().map(|(v, sum, rva)| Place::finding("A", "game.exe", &format!("{v} {sum}"), rva, "").unwrap()).collect();
+        let names: Vec<_> = [("1.0.3", ONE, "0x2000"), ("1.0.4", TWO, "0x3000")].iter().map(|(v, sum, rva)| Place::finding("A", "demo.exe", &format!("{v} {sum}"), rva, "").unwrap()).collect();
         assert_eq!(choose(&names, &[], &[], &open), Choice::Go { at: 0, ea: 0x140002000, by: By::Itself });
-        let both = [here("game.exe", TWO, "D:\\new.i64"), open[0].clone()];
+        let both = [here("demo.exe", TWO, "D:\\new.i64"), open[0].clone()];
         assert_eq!(choose(&names, &[], &[], &both), Choice::Ask(Why::Several));
-        let pick = |build: &str, sum: &str| Pick { about: format!("build:game.exe {build} {sum}"), sum: sum.into(), database: String::new() };
+        let pick = |build: &str, sum: &str| Pick { about: format!("build:demo.exe {build} {sum}"), sum: sum.into(), database: String::new() };
         let picked = |at, ea| Choice::Go { at, ea, by: By::Answer { other: false } };
         assert_eq!(choose(&names, &[], &[pick("1.0.3", ONE), pick("1.0.4", TWO)], &both), picked(0, 0x140003000));
         assert_eq!(choose(&names, &[], &[pick("1.0.4", TWO), pick("1.0.3", ONE)], &both), picked(1, 0x140002000));
         assert_eq!([within(&names, &[], &both[0]), within(&names, &[], &here("x", "", "D:\\x.i64")), within(&names, &[], &Here::default())], [Some((1, 0x140003000)), Some((0, 0x140002000)), None]);
         assert_eq!(choose(&names, &[other], &[], &both), Choice::Go { at: 0, ea: 0x140003000, by: By::Itself });
         // A finding and a name that was set in IDA can say the same.
-        let twice = [names[0].clone(), Place::change("A", "0x140002000", None, "D:\\work\\game.exe.i64").unwrap()];
+        let twice = [names[0].clone(), Place::change("A", "0x140002000", None, "D:\\work\\demo.exe.i64").unwrap()];
         assert_eq!(choose(&twice, &[], &[], &open), Choice::Go { at: 0, ea: 0x140002000, by: By::Itself });
-        assert_eq!(choose(&names, &[], &[], &[here("game.exe", "aaaabbbbcccc", "D:\\x.i64")]), Choice::Ask(Why::Closed(format!("game.exe 1.0.3 {ONE}"))));
+        assert_eq!(choose(&names, &[], &[], &[here("demo.exe", "aaaabbbbcccc", "D:\\x.i64")]), Choice::Ask(Why::Closed(format!("demo.exe 1.0.3 {ONE}"))));
     }
 
     #[test]
     fn a_finding_goes_by_its_own_program() {
-        let (open, chat) = ([here("game.exe", TWO, "D:\\new.i64")], [Prog { sum: TWO.into(), ..game() }]);
-        let at = |build: &str| choose(&[Place::finding("A", "game.exe", build, "0x2000", "").unwrap()], &chat, &[], &open);
-        assert_eq!([at(&format!("1.0.3 {TWO}")), at("1.0.3"), at("")], [Choice::Go { at: 0, ea: 0x140002000, by: By::Itself }, Choice::Ask(Why::Build("game.exe 1.0.3".into())), Choice::Ask(Why::Build("game.exe".into()))]);
+        let (open, chat) = ([here("demo.exe", TWO, "D:\\new.i64")], [Prog { sum: TWO.into(), ..demo() }]);
+        let at = |build: &str| choose(&[Place::finding("A", "demo.exe", build, "0x2000", "").unwrap()], &chat, &[], &open);
+        assert_eq!([at(&format!("1.0.3 {TWO}")), at("1.0.3"), at("")], [Choice::Go { at: 0, ea: 0x140002000, by: By::Itself }, Choice::Ask(Why::Build("demo.exe 1.0.3".into())), Choice::Ask(Why::Build("demo.exe".into()))]);
         // The same in a chat is about the program that this chat has by that name.
-        let said = Place { program: "GAME.exe".into(), at: At::Rva(0x2000), ..Place::from("chat:one".into()) };
+        let said = Place { program: "DEMO.exe".into(), at: At::Rva(0x2000), ..Place::from("chat:one".into()) };
         assert_eq!(choose(&[said], &chat, &[], &open), Choice::Go { at: 0, ea: 0x140002000, by: By::Itself });
     }
 
     #[test]
     fn a_database_that_was_moved_still_fits() {
-        let open = [Here { base: 0x10000, min: 0x11000, end: 0x8010000, ..here("game.exe", ONE, "D:\\work\\game.exe.i64") }];
+        let open = [Here { base: 0x10000, min: 0x11000, end: 0x8010000, ..here("demo.exe", ONE, "D:\\work\\demo.exe.i64") }];
         for base in [0, 0x140000000] {
-            assert_eq!(choose(&number(0x1401A2B30, base), &[game()], &[], &open), Choice::Go { at: 0, ea: 0x1B2B30, by: By::Itself });
+            assert_eq!(choose(&number(0x1401A2B30, base), &[demo()], &[], &open), Choice::Go { at: 0, ea: 0x1B2B30, by: By::Itself });
         }
         // It has moved since.
-        assert_eq!(choose(&number(0x1B2B30, 0), &[game()], &[], &open), Choice::Go { at: 0, ea: 0x1B2B30, by: By::Itself });
+        assert_eq!(choose(&number(0x1B2B30, 0), &[demo()], &[], &open), Choice::Go { at: 0, ea: 0x1B2B30, by: By::Itself });
     }
 
     #[test]
     fn a_number_belongs_to_the_program_it_lies_in() {
         let tool = Prog { program: "tool.exe".into(), sum: TWO.into(), database: "D:\\tool.i64".into(), base: 0x400000, end: 0x500000 };
         let small = Here { base: 0x400000, min: 0x401000, end: 0x500000, ..here("tool.exe", TWO, "D:\\tool.i64") };
-        let (chat, both) = ([game(), tool.clone()], [here("game.exe", ONE, "D:\\work\\game.exe.i64"), small.clone()]);
+        let (chat, both) = ([demo(), tool.clone()], [here("demo.exe", ONE, "D:\\work\\demo.exe.i64"), small.clone()]);
         let goes = |at, ea| Choice::Go { at, ea, by: By::Itself };
         assert_eq!([choose(&number(0x1401A2B30, 0), &chat, &[], &both), choose(&number(0x412340, 0), &chat, &[], &both)], [goes(0, 0x1401A2B30), goes(1, 0x412340)]);
         assert_eq!(choose(&number(0x412340, 0), &chat, &[], &both[..1]), Choice::Ask(Why::Closed(format!("tool.exe {TWO}"))));
         // Nobody knows yet where the addresses of this one lie, so it can be that one too.
-        assert_eq!(choose(&number(0x1401A2B30, 0), &[game(), Prog { base: 0, end: 0, ..tool }], &[], &both), Choice::Ask(Why::Several));
+        assert_eq!(choose(&number(0x1401A2B30, 0), &[demo(), Prog { base: 0, end: 0, ..tool }], &[], &both), Choice::Ask(Why::Several));
         // In another program the number is what it is, and not so far from its start.
         let pick = Pick { about: "chat:one".into(), sum: TWO.into(), database: "D:\\tool.i64".into() };
         let large = Here { end: 0x150000000, ..small };
-        assert_eq!(choose(&number(0x1401A2B30, 0), &[game()], &[pick], std::slice::from_ref(&large)), Choice::Go { at: 0, ea: 0x1401A2B30, by: By::Answer { other: true } });
-        assert_eq!(within(&number(0x1401A2B30, 0), &[game()], &large), Some((0, 0x1401A2B30)));
+        assert_eq!(choose(&number(0x1401A2B30, 0), &[demo()], &[pick], std::slice::from_ref(&large)), Choice::Go { at: 0, ea: 0x1401A2B30, by: By::Answer { other: true } });
+        assert_eq!(within(&number(0x1401A2B30, 0), &[demo()], &large), Some((0, 0x1401A2B30)));
     }
 
     #[test]
     fn a_name_from_another_build_is_said() {
-        let name = |build: &str| Place::finding("A", "game.exe", &format!("1.0.3 {build}"), "0x2000", "").unwrap();
-        let open = [here("game.exe", TWO, "D:\\new.i64")];
+        let name = |build: &str| Place::finding("A", "demo.exe", &format!("1.0.3 {build}"), "0x2000", "").unwrap();
+        let open = [here("demo.exe", TWO, "D:\\new.i64")];
         let by = |names: &[Place], chat: &[Prog]| match choose(names, chat, &[], &open) {
             Choice::Go { by, .. } => Some(by),
             _ => None,
         };
-        assert_eq!([by(&[name(ONE), name(TWO)], &[game()]), by(&[name(TWO)], &[game()]), by(&[name(TWO)], &[Prog { sum: TWO.into(), ..game() }]), by(&[name(TWO)], &[])], [Some(By::Name), Some(By::Name), Some(By::Itself), Some(By::Itself)]);
+        assert_eq!([by(&[name(ONE), name(TWO)], &[demo()]), by(&[name(TWO)], &[demo()]), by(&[name(TWO)], &[Prog { sum: TWO.into(), ..demo() }]), by(&[name(TWO)], &[])], [Some(By::Name), Some(By::Name), Some(By::Itself), Some(By::Itself)]);
         // One of its programs is that one, or may be.
-        assert_eq!([by(&[name(TWO)], &[game(), Prog { sum: TWO.into(), ..game() }]), by(&[name(TWO)], &[Prog::named("game.exe.i64", None)])], [Some(By::Itself); 2]);
+        assert_eq!([by(&[name(TWO)], &[demo(), Prog { sum: TWO.into(), ..demo() }]), by(&[name(TWO)], &[Prog::named("demo.exe.i64", None)])], [Some(By::Itself); 2]);
         assert_eq!(by(&[name(TWO)], &[Prog::named("D:\\tool.exe.i64", None)]), Some(By::Name));
     }
 
     #[test]
     fn a_path_alone_does_not_tell_after_the_program_was_renewed() {
-        let (place, one) = (vec![Place::change("A", "0x140002000", None, "D:\\work\\game.exe.i64").unwrap()], here("game.exe", TWO, "D:\\work\\game.exe.i64"));
+        let (place, one) = (vec![Place::change("A", "0x140002000", None, "D:\\work\\demo.exe.i64").unwrap()], here("demo.exe", TWO, "D:\\work\\demo.exe.i64"));
         assert_eq!(choose(&place, &[], &[], std::slice::from_ref(&one)), Choice::Go { at: 0, ea: 0x140002000, by: By::Itself });
-        assert_eq!(choose(&place, &[], &[], &[Here { anew: true, ..one }]), Choice::Ask(Why::Build("game.exe".into())));
+        assert_eq!(choose(&place, &[], &[], &[Here { anew: true, ..one }]), Choice::Ask(Why::Build("demo.exe".into())));
     }
 
     #[test]
     fn an_answer_for_a_chat_tells_which_program_of_a_name_it_means() {
         let far = |program: &str| vec![Place { program: program.into(), at: At::Rva(0x2000), ..Place::from(format!("chat:one {program}")) }];
-        let open = [here("Game.exe", ONE, "D:\\work\\game.exe.i64")];
+        let open = [here("Demo.exe", ONE, "D:\\work\\demo.exe.i64")];
         let pick = |about: &str| [Pick { about: about.into(), sum: ONE.into(), database: String::new() }];
         let goes = Choice::Go { at: 0, ea: 0x140002000, by: By::Answer { other: false } };
-        assert_eq!([choose(&far("game.exe"), &[], &pick("chat:one"), &open), choose(&far("game.exe"), &[], &pick("chat:one game.exe"), &open)], [goes, Choice::Go { at: 0, ea: 0x140002000, by: By::Answer { other: false } }]);
+        assert_eq!([choose(&far("demo.exe"), &[], &pick("chat:one"), &open), choose(&far("demo.exe"), &[], &pick("chat:one demo.exe"), &open)], [goes, Choice::Go { at: 0, ea: 0x140002000, by: By::Answer { other: false } }]);
         // It says nothing of another program, or for another chat.
-        assert_eq!([choose(&far("tool.exe"), &[], &pick("chat:one"), &open), choose(&far("game.exe"), &[], &pick("chat:o"), &open)], [Choice::Ask(Why::Build("tool.exe".into())), Choice::Ask(Why::Build("game.exe".into()))]);
-        assert_eq!(choose(&number(0x140002000, 0), &[], &pick("chat:one game.exe"), &open), Choice::Ask(Why::Program));
+        assert_eq!([choose(&far("tool.exe"), &[], &pick("chat:one"), &open), choose(&far("demo.exe"), &[], &pick("chat:o"), &open)], [Choice::Ask(Why::Build("tool.exe".into())), Choice::Ask(Why::Build("demo.exe".into()))]);
+        assert_eq!(choose(&number(0x140002000, 0), &[], &pick("chat:one demo.exe"), &open), Choice::Ask(Why::Program));
     }
 
     #[test]
     fn an_answer_counts_for_what_is_in_that_program() {
         let small = Here { base: 0x400000, min: 0x401000, end: 0x500000, ..here("tool.exe", TWO, "D:\\tool.i64") };
-        let (large, mut picks) = (here("game.exe", ONE, "D:\\work\\game.exe.i64"), vec![]);
+        let (large, mut picks) = (here("demo.exe", ONE, "D:\\work\\demo.exe.i64"), vec![]);
         let (both, one, two) = ([large.clone(), small.clone()], number(0x1401A2B30, 0), number(0x412340, 0));
         answered(&mut picks, &one[0], &[], &large, &both);
         // That one does not have it, but the other one.
@@ -553,7 +553,7 @@ mod tests {
         let goes = |at, ea| Choice::Go { at, ea, by: By::Answer { other: false } };
         assert_eq!([choose(&one, &[], &picks, &both), choose(&two, &[], &picks, &both)], [goes(0, 0x1401A2B30), goes(1, 0x412340)]);
         // The person thinks better of it.
-        let copy = here("game.exe", "aaaabbbbcccc", "E:\\copy.i64");
+        let copy = here("demo.exe", "aaaabbbbcccc", "E:\\copy.i64");
         let all = [both.to_vec(), vec![copy.clone()]].concat();
         answered(&mut picks, &one[0], &[], &copy, &all);
         assert_eq!((picks.len(), choose(&one, &[], &picks, &all), choose(&two, &[], &picks, &all)), (2, goes(2, 0x1401A2B30), goes(1, 0x412340)));
@@ -563,11 +563,11 @@ mod tests {
 
     #[test]
     fn outside_is_said() {
-        let open = [here("game.exe", ONE, "D:\\work\\game.exe.i64")];
+        let open = [here("demo.exe", ONE, "D:\\work\\demo.exe.i64")];
         for ea in [0x150000000, 0x140000010, 0x20] {
-            assert_eq!(choose(&number(ea, 0), &[game()], &[], &open), Choice::Outside { at: 0, ea });
+            assert_eq!(choose(&number(ea, 0), &[demo()], &[], &open), Choice::Outside { at: 0, ea });
         }
-        assert_eq!(choose(&number(0x20, 0x140000000), &[game()], &[], &open), Choice::Outside { at: 0, ea: 0x20 });
+        assert_eq!(choose(&number(0x20, 0x140000000), &[demo()], &[], &open), Choice::Outside { at: 0, ea: 0x20 });
     }
 
     struct Dir(PathBuf);
@@ -595,7 +595,7 @@ mod tests {
     const PID: u32 = u32::MAX - 4;
 
     fn state(went: &str, ok: bool) -> String {
-        json!({ "program": "game.exe", "database": "D:\\work\\game.exe.i64", "sum": ONE, "base": "0x140000000", "min": "0x140001000", "end": "0x148000000", "ea": "0x140001234", "name": "check", "start": "0x140001230", "line": "mov  eax,\n1", "went": went, "ok": ok }).to_string()
+        json!({ "program": "demo.exe", "database": "D:\\work\\demo.exe.i64", "sum": ONE, "base": "0x140000000", "min": "0x140001000", "end": "0x148000000", "ea": "0x140001234", "name": "check", "start": "0x140001230", "line": "mov  eax,\n1", "went": went, "ok": ok }).to_string()
     }
 
     fn write(file: &mut File, text: &str) {
@@ -643,14 +643,14 @@ mod tests {
     #[test]
     fn ida_goes_where_it_is_told() {
         for (ok, end) in [(true, Ok(())), (false, Err(Not::Refused))] {
-            let (dir, there) = (Dir::new(), Here { pid: PID, ..here("game.exe", ONE, "D:\\work\\game.exe.i64") });
+            let (dir, there) = (Dir::new(), Here { pid: PID, ..here("demo.exe", ONE, "D:\\work\\demo.exe.i64") });
             let mut file = dir.held(PID);
             write(&mut file, &state("", false));
             let ida = plugin(&dir.0, file, ok);
             let number = go(&dir.0, &there, 0x1401A2B30, PATIENCE).unwrap();
             assert_eq!(came(&dir.0, &there, &number, PATIENCE), end);
             let asked = ida.join().unwrap();
-            assert_eq!([&asked["ea"], &asked["base"], &asked["database"]], ["0x1401A2B30", "0x140000000", "D:\\work\\game.exe.i64"]);
+            assert_eq!([&asked["ea"], &asked["base"], &asked["database"]], ["0x1401A2B30", "0x140000000", "D:\\work\\demo.exe.i64"]);
             let left = asked["until"].as_f64().unwrap() - SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs_f64();
             assert!((0.0..4.1).contains(&left), "{left}");
         }

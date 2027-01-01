@@ -112,14 +112,14 @@ test("what a chat got comes along again after it went back", () => withHistory(a
 test("a chat that went back can still read what other projects found", () => withHistory(async (ask, home) => {
   const [mine, other] = ["mine", "other"].map(name => join(home, name)), read = () => ask({ op: "tool", cwd: mine, name: "history_read", args: { ref: "finding:1" } });
   for (const folder of [mine, other]) mkdirSync(folder);
-  await ask({ op: "finding_save", cwd: other, chat: "x", by: "b/two", kind: "function", name: "TakeDamage", claim: "Takes health away.", program: "game.exe", proof: "It writes to the health." });
-  const again = () => say(ask, mine, "two", "Look at TakeDamage in game.exe", "Done.");
+  await ask({ op: "finding_save", cwd: other, chat: "x", by: "b/two", kind: "function", name: "TakeAmount", claim: "Takes credit away.", program: "demo.exe", proof: "It writes to the credit." });
+  const again = () => say(ask, mine, "two", "Look at TakeAmount in demo.exe", "Done.");
   assert.match(await again(), /\[finding:1\]/);
   await ask({ op: "given_back", chat: "two" });
-  assert.match(await read(), /It writes to the health/);
+  assert.match(await read(), /It writes to the credit/);
   assert.match(await again(), /\[finding:1\]/);
   await ask({ op: "given_back", chat: "two" });
-  assert.match(await read(), /It writes to the health/);
+  assert.match(await read(), /It writes to the credit/);
 }));
 
 test("a text is found by its latest words, wherever it lies", () => withHistory(async (ask, home) => {
@@ -404,7 +404,7 @@ test("a refusal that is taken out of the data set still goes to no other", () =>
 }));
 
 test("the middle of a word is found although many numbers were left out", () => withHistory(async (ask, home) => {
-  await say(ask, home, "one", "Where is GetTakeDamage?", "In the wombat table.");
+  await say(ask, home, "one", "Where is GetTakeAmount?", "In the wombat table.");
 }, async home => {
   // As after a file was mended: the numbers go on far above.
   const db = new DatabaseSync(join(home, "history.db"));
@@ -413,8 +413,8 @@ test("the middle of a word is found although many numbers were left out", () => 
   await started(home, async ask => {
     const last = async () => (await ask({ op: "begin", cwd: home, chat: "two", origin: "chat", model: "a/one", prompt: "Something else", tokens: 0 })).turn;
     assert.equal(await last(), 1_000_001);
-    assert.deepEqual((await ask({ op: "list", cwd: home, query: "takedam" })).turns.map(t => t.ref), ["turn:1"]);
-    assert.equal((await ask({ op: "said", cwd: home, chats: [], query: "akedam" })).length, 1);
+    assert.deepEqual((await ask({ op: "list", cwd: home, query: "takeamo" })).turns.map(t => t.ref), ["turn:1"]);
+    assert.equal((await ask({ op: "said", cwd: home, chats: [], query: "akeamo" })).length, 1);
   });
 }));
 
@@ -450,7 +450,7 @@ test("forgetting all says which folders shared that history", () => withHistory(
 test("scripts in the IDA list go when all is forgotten", () => withHistory(ask => say(ask, tmpdir(), "one", "Rename it", "Done."), async home => {
   const db = new DatabaseSync(join(home, "history.db")), { project } = db.prepare("SELECT project FROM turns").get();
   // One of them was noted without its message.
-  for (const [id, turn] of [[1, 1], [2, null]]) db.prepare("INSERT INTO ida_calls VALUES(?, ?, 1, ?, 'one', ?, '', 'a/one', 'd', 'game.i64', '0x1000', 'py_eval', 'scripts', 1, 'quux_script()', 'quux_said')").run(id, `c${id}`, project, turn);
+  for (const [id, turn] of [[1, 1], [2, null]]) db.prepare("INSERT INTO ida_calls VALUES(?, ?, 1, ?, 'one', ?, '', 'a/one', 'd', 'demo.i64', '0x1000', 'py_eval', 'scripts', 1, 'quux_script()', 'quux_said')").run(id, `c${id}`, project, turn);
   db.exec("INSERT INTO ida_log(call, kind, ea, new, ok, why) VALUES(1, 'script', '', '', 1, ''), (2, 'script', '', '', 1, '')");
   db.close();
   const file = join(home, "list.csv");

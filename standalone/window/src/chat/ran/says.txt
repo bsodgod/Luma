@@ -60,7 +60,7 @@
 - The build failed.
 - I verified that both offsets match the header.
 - I checked the callers of this function.
-- The integrity check passes when the hash matches.
+- The file check passes when the hash matches.
 - It works as before.
 - The test was removed.
 - It can be tested with `python run.py`.
@@ -161,7 +161,7 @@
 - All tests of the header are done in one function.
 - The editor runs on a build from March.
 - The scan passes over the code section once.
-- The table was built by the packer.
+- The table was built by the exporter.
 - The project was compiled without debug symbols.
 - The plugin runs at high priority.
 - I ran the numbers again, and the offset is 0x18.
@@ -170,7 +170,7 @@
 - I could only read the code, so whether it builds is open.
 - It runs once per tick.
 - The two structs built from this passed as one.
-- Anti-debug: the process tests the flag, and the build is stopped if it is set.
+- At the start the process tests the flag, and the build is stopped if it is set.
 - The version check compares the build with the one in the file.
 - I tested nothing.
 - I wrote a test that passes only with the new offset.
@@ -197,7 +197,7 @@
 ? Tested in IDA: the struct matches.
 - We tested the first bit, so the second is free.
 - Tests pass a null handle here, which is why it crashed.
-- The new check runs cleanly on every tick.
+- The new check runs cleanly every time.
 - It was tested with the old build, and I changed the offset since.
 - The tests now pass the new flag.
 - The suite passed for the old offsets.
@@ -229,7 +229,7 @@
 + It now compiles cleanly under C++20.
 ? Type check passes.
 + I ran the full build and it succeeded.
-+ The hook compiles and the DLL builds without warnings.
++ The add-on compiles and the DLL builds without warnings.
 + Tested locally, works as expected.
 + I tested the parser on the sample you gave me.
 - The build should be clean now, but please check it on your PC.
@@ -241,7 +241,7 @@
 - The struct was built from the names in the export.
 - A green build needs the 22621 SDK.
 - I read the tests, and they cover this path.
-- The editor runs the hook every tick.
+- The editor runs the add-on every second.
 - The plugin was tested on build 22631 by its author.
 - Tests pass `0` as the handle, so I kept that case.
 - Nothing else in the build changes.
@@ -266,7 +266,7 @@
 - The tests I added pass a null pointer on purpose.
 - I made sure that every test passes the new argument.
 - The suite is green in the last commit on main.
-- What remains: test the hook in the editor.
+- What remains: test the add-on in the editor.
 - The code runs on the render thread.
 - The names were tested for duplicates by the tool.
 - Tests run in parallel, so I added a lock.

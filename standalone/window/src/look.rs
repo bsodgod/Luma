@@ -312,7 +312,7 @@ pub fn segment() -> Div {
     row().flex_none().gap(px(2.)).p(px(2.)).rounded(px(7.)).border_1().border_color(rgb(LINE)).bg(rgb(INSET))
 }
 
-pub fn part(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> impl StatefulInteractiveElement + IntoElement {
+pub fn part(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> impl StatefulInteractiveElement + ParentElement + Styled + IntoElement {
     let label = label.into();
     choice(div().id(id))
         .test_support()

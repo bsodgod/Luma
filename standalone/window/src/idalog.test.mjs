@@ -68,7 +68,7 @@ function chat(folder, id, { mode = "full", ...set } = {}) {
   const send = (when, event = {}) => new Promise((done) => { if (gone()) return done("killed"); waiting.set(++n, done); child.stdin.write(`${JSON.stringify({ n, when, ...event })}\n`); });
   const chat = {
     told, shown,
-    call: (toolName, input = { database: "game" }, more = {}) => { const toolCallId = more.toolCallId ?? `c${++calls}`; return Object.assign(send("tool_call", { toolName, input, ...more, toolCallId }), { toolCallId }); },
+    call: (toolName, input = { database: "demo" }, more = {}) => { const toolCallId = more.toolCallId ?? `c${++calls}`; return Object.assign(send("tool_call", { toolName, input, ...more, toolCallId }), { toolCallId }); },
     result: (toolName, input, more = {}) => send("tool_result", { toolName, input, content: [{ type: "text", text: "[]" }], isError: false, ...more }),
     notMade: (toolCallId, more = {}) => send("tool_execution_end", { toolCallId, ...more }),
     approved: (toolCallId) => send("tool_approval_resolved", { toolCallId, approved: true }),
@@ -90,16 +90,16 @@ test("one agent changes a database at a time, whatever its access, and looking i
   const folder = home("one"), a = chat(folder, "A", { mode: "ask" }), b = chat(folder, "B");
   assert.equal(await a.call(RENAME), null);
   assert.deepEqual([await b.call("mcp__ida_decompile"), await b.call("mcp__other_rename"), await b.call("bash", { command: "ls" }), await b.call(RENAME, { database: "other" })], [null, null, null, null]);
-  const waits = b.call("mcp__ida_py_eval", { database: "GAME", code: "1" });
+  const waits = b.call("mcp__ida_py_eval", { database: "DEMO", code: "1" });
   assert.equal(await soon(waits), "waits");
-  await a.result(RENAME, { database: "game" });
+  await a.result(RENAME, { database: "demo" });
   // The rest of its answer belongs together.
   assert.equal(await soon(waits, 600), "waits");
   assert.equal(await a.call(RENAME), null);
-  assert.deepEqual([a.shown, b.shown], [[], ["game"]]);
+  assert.deepEqual([a.shown, b.shown], [[], ["demo"]]);
   await a.end();
   assert.equal(await soon(waits), null);
-  assert.deepEqual(b.shown, ["game", ""]);
+  assert.deepEqual(b.shown, ["demo", ""]);
   assert.equal(await soon(a.call(RENAME), 600), "waits");
 });
 
@@ -145,7 +145,7 @@ test("never two at once, while chats are killed at any moment", { timeout: 60_00
         if (!it.dead) now.add(it);
         most = Math.max(most, now.size);
         await pause(Math.random() * 20);
-        await it.result(RENAME, { database: "game" });
+        await it.result(RENAME, { database: "demo" });
         now.delete(it);
         made++;
         await it.end();
@@ -163,7 +163,7 @@ test("never two at once, while chats are killed at any moment", { timeout: 60_00
 test("one without a sign of life for ten minutes is passed over, and clocks do not matter", async () => {
   const folder = home("old"), year = 31_536_000_000, a = chat(folder, "A", { clock: 5 * year }), b = chat(folder, "B", { clock: -5 * year });
   await a.call(RENAME);
-  await a.result(RENAME, { database: "game" });
+  await a.result(RENAME, { database: "demo" });
   await Promise.all([a.pass(500), b.pass(500)]);
   const waits = b.call(RENAME);
   assert.equal(await soon(waits), "waits");
@@ -202,7 +202,7 @@ test("where nothing can be written, changes go on and the person hears it once",
   const a = chat(folder, "A");
   for (let i = 0; i < 3; i++) {
     assert.equal(await soon(a.call(RENAME), 3000), null);
-    await a.result(RENAME, { database: "game" });
+    await a.result(RENAME, { database: "demo" });
   }
   await a.end();
   assert.ok(a.told.length === 1 && a.told[0].includes(".luma\\ida") && a.told[0].includes("go on"));
@@ -220,7 +220,7 @@ test("helpers of a chat take turns too, and their main agent makes room for them
   await running;
   // While the change of the main agent runs, they wait.
   assert.match(await a.call(RENAME, undefined, one), /: the main agent of this chat\./);
-  await a.result(RENAME, { database: "game" }, { toolCallId: running.toolCallId });
+  await a.result(RENAME, { database: "demo" }, { toolCallId: running.toolCallId });
   assert.equal(await a.call(RENAME, undefined, one), null);
   assert.match(await a.call(RENAME, undefined, two), /: One, a helper in this chat\./);
   assert.match(await a.call(RENAME), /: One, a helper in this chat\./);
@@ -251,21 +251,21 @@ test("each change is written down for the window, without keys", async () => {
   await a.call("mcp__ida_decompile");
   await a.result("mcp__ida_decompile", {});
   await a.result("mcp__ida_read_database_resource", {}, { content: [{ type: "text", text: '{"id":"x","name":"y"}' }] });
-  await a.result("mcp__ida_list_databases", {}, { content: [{ type: "text", text: '[{"id":"game"}]' }] });
-  await a.call(RENAME, { database: "game", batch });
-  await a.result(RENAME, { database: "game", batch }, { content: [{ type: "text", text: "{}" }] });
-  await a.result("mcp__ida_py_eval", { database: "game", code: `token = "${key}"` }, { name: "One", isError: true, details: { rawContent: [] }, content: [{ type: "text", text: `no ${key}` }] });
+  await a.result("mcp__ida_list_databases", {}, { content: [{ type: "text", text: '[{"id":"demo"}]' }] });
+  await a.call(RENAME, { database: "demo", batch });
+  await a.result(RENAME, { database: "demo", batch }, { content: [{ type: "text", text: "{}" }] });
+  await a.result("mcp__ida_py_eval", { database: "demo", code: `token = "${key}"` }, { name: "One", isError: true, details: { rawContent: [] }, content: [{ type: "text", text: `no ${key}` }] });
   // The person stopped it, but IDA may have done it by then.
-  await a.result(RENAME, { database: "game", batch }, { isError: true, content: [{ type: "text", text: "Operation aborted" }] });
+  await a.result(RENAME, { database: "demo", batch }, { isError: true, content: [{ type: "text", text: "Operation aborted" }] });
   const [list, rename, script, stopped, ...more] = lines(folder);
-  assert.deepEqual([list.server, list.lists, more], ["ida", '[{"id":"game"}]', []]);
-  assert.deepEqual({ ...rename, id: 0, at: 0, from: 0, cwd: 0 }, { id: 0, at: 0, from: 0, chat: "A", cwd: 0, agent: "", model: "mock/mock-1", server: "ida", db: "game", tool: "rename", input: { database: "game", batch }, failed: false, lost: false, reply: "{}" });
+  assert.deepEqual([list.server, list.lists, more], ["ida", '[{"id":"demo"}]', []]);
+  assert.deepEqual({ ...rename, id: 0, at: 0, from: 0, cwd: 0 }, { id: 0, at: 0, from: 0, chat: "A", cwd: 0, agent: "", model: "mock/mock-1", server: "ida", db: "demo", tool: "rename", input: { database: "demo", batch }, failed: false, lost: false, reply: "{}" });
   assert.deepEqual([script.lost, stopped.failed, stopped.lost], [false, false, true]);
   assert.ok(script.agent === "One" && script.failed && !JSON.stringify(script).includes(key) && script.input.code.includes("[secret removed]"));
 });
 
 test("a change begins with the yes of the person, not with the question", async () => {
-  const folder = home("began"), a = chat(folder, "A"), input = { database: "game" }, made = async (wait, ...yes) => {
+  const folder = home("began"), a = chat(folder, "A"), input = { database: "demo" }, made = async (wait, ...yes) => {
     const call = a.call(RENAME);
     await call;
     const asked = Date.now();
@@ -289,7 +289,7 @@ test("a change begins with the yes of the person, not with the question", async 
 test("lines of many chats do not mix", async () => {
   const folder = home("lines"), all = Array.from({ length: 4 }, (_, i) => chat(folder, `${i}`)), text = "x".repeat(60_000);
   mkdirSync(join(folder, "ida"));
-  await Promise.all(all.flatMap((one) => Array.from({ length: 25 }, () => one.result(RENAME, { database: "game", text }))));
+  await Promise.all(all.flatMap((one) => Array.from({ length: 25 }, () => one.result(RENAME, { database: "demo", text }))));
   assert.equal(lines(folder).filter((line) => line.input.text === text).length, 100);
 });
 
@@ -299,21 +299,21 @@ test("the signs of keys stand in one file only", () => {
 
 test("agents wait while Luma writes, whatever they call the database, and go on after it", async () => {
   const folder = home("luma"), a = chat(folder, "A"), b = chat(folder, "B", { fast: 30 }), it = hold(join(folder, "ida"));
-  assert.equal(it.take("D:/a/game.exe.i64"), null);
+  assert.equal(it.take("D:/a/demo.exe.i64"), null);
   assert.deepEqual([await a.call("mcp__ida_decompile"), await b.call(RENAME)], [null, "The person is putting something into IDA right now. Look around meanwhile, then try again."]);
   const waits = a.call(RENAME, { database: "gui-1" });
   assert.equal(await soon(waits, 600), "waits");
-  it.again("D:/a/game.exe.i64");
+  it.again("D:/a/demo.exe.i64");
   assert.equal(await soon(waits, 600), "waits");
   it.free();
   assert.equal(await soon(waits), null);
   // Now it is the agent's turn, until its answer ends.
   await a.result(RENAME, { database: "gui-1" });
-  assert.equal(it.take("D:/a/game.exe.i64").db, "gui-1");
-  assert.equal(it.take("D:/a/game.exe.i64", (db) => db === "gui-1"), null);
+  assert.equal(it.take("D:/a/demo.exe.i64").db, "gui-1");
+  assert.equal(it.take("D:/a/demo.exe.i64", (db) => db === "gui-1"), null);
   it.free();
   await a.end();
-  assert.equal(it.take("D:/a/game.exe.i64"), null);
+  assert.equal(it.take("D:/a/demo.exe.i64"), null);
   it.free();
 });
 
@@ -330,7 +330,7 @@ test("what a Luma that was ended held is free at once", async () => {
 
 test("a hold of Luma's that was never finished does not keep agents away for good", async () => {
   const folder = home("luma-torn"), a = chat(folder, "A"), it = hold(join(folder, "ida"));
-  it.take("D:/a/game.exe.i64");
+  it.take("D:/a/demo.exe.i64");
   const [file] = readdirSync(join(folder, "ida")).filter((one) => one.endsWith(".lock"));
   writeFileSync(join(folder, "ida", file), "");
   const waits = a.call(RENAME);
@@ -354,7 +354,7 @@ test("Luma and agents never write at the same time", { timeout: 60_000 }, async 
     }
   }), (async () => {
     while (Date.now() < until) {
-      if (!it.take("D:/a/game.exe.i64")) {
+      if (!it.take("D:/a/demo.exe.i64")) {
         mine = true; own++;
         if (now.size) wrong++;
         await pause(Math.random() * 40);

@@ -1,4 +1,4 @@
-//! What is seen of old chats: a part of the Share page, and the dialogs to pick, find and read them.
+//! What is seen of old chats: under "Share and about" in the settings, and the dialogs to pick, find and read them.
 
 use super::{Line, Old, Open, PAGE, Reading, Turn, Work, day, many, program, size, span};
 use crate::Luma;
@@ -53,7 +53,7 @@ pub(super) fn about(old: &Old) -> String {
 }
 
 impl Luma {
-    /// The rows on the Share page.
+    /// The rows under "Share and about".
     pub fn old_part(&self, cx: &mut Context<Self>) -> Vec<Div> {
         let b = &self.parts.bringin;
         let first = match &b.work {
@@ -111,7 +111,7 @@ impl Luma {
         let b = &self.parts.bringin;
         let title = "Bring in chats from other programs";
         if let Some(work) = &b.work {
-            let content = body("old-work").child(self.work_row(work, cx)).child(small().child("You can close this and go on working. The Share page shows how far it is."));
+            let content = body("old-work").child(self.work_row(work, cx)).child(small().child("You can close this and go on working. Settings, Share and about, shows how far it is."));
             return self.modal(620., title, "", content, foot().justify_end().child(self.cancel("Close", cx)), cx);
         }
         let inside = col().flex_1().min_h_0().px(px(18.)).py_3().gap_2();

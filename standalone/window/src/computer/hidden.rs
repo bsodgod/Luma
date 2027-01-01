@@ -652,7 +652,7 @@ fn pressed(code: u16, how: KEYBD_EVENT_FLAGS) -> INPUT {
 fn struck(code: u16, with: [bool; 3]) {
     let held: Vec<u16> = with.iter().zip([0x11, 0x10, 0x12]).filter(|(on, _)| **on).map(|(_, key)| key).collect();
     let up = |code| pressed(code, KEYEVENTF_KEYUP);
-    // Held for a moment, as by a hand: some programs, such as games, only look now and then.
+    // Held for a moment, as by a hand: some programs only look now and then.
     send(&held.iter().chain([&code]).map(|key| pressed(*key, KEYBD_EVENT_FLAGS(0))).collect::<Vec<_>>());
     sleep(Duration::from_millis(40));
     send(&[up(code)].into_iter().chain(held.iter().rev().map(|key| up(*key))).collect::<Vec<_>>());

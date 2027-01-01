@@ -53,9 +53,9 @@ test("a row that was saved as a finding is known", () => {
   const s = shelf(text => text.replace("sk-1", "[gone]"));
   s.run("CREATE TABLE findings(project TEXT, key TEXT, name TEXT, claim TEXT)");
   const add = (project, key, name, claim) => s.run("INSERT INTO findings VALUES(?,?,?,?)", project, key, name, claim);
-  add("work", "game.exe", "Sub_1", "Adds."), add("work", "game.exe", "sub_2", "Uses [gone]."), add("work", "other.exe", "sub_3", "Adds."), add("elsewhere", "game.exe", "sub_4", "Adds.");
+  add("work", "demo.exe", "Sub_1", "Adds."), add("work", "demo.exe", "sub_2", "Uses [gone]."), add("work", "other.exe", "sub_3", "Adds."), add("elsewhere", "demo.exe", "sub_4", "Adds.");
   const rows = [["sub_1", " Adds. "], ["sub_1", "Subtracts."], ["sub_2", "Uses sk-1."], ["sub_3", "Adds."], ["sub_4", "Adds."]].map(([name, claim]) => ({ name, claim }));
-  assert.deepEqual(s.ops.many_known({ cwd: "work", program: "D:/x/Game.exe.i64", rows }), { known: [0, 2] });
+  assert.deepEqual(s.ops.many_known({ cwd: "work", program: "D:/x/Demo.exe.i64", rows }), { known: [0, 2] });
 });
 
 test("a list has its limits", () => {

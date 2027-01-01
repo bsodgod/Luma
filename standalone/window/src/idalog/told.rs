@@ -78,8 +78,8 @@ mod tests {
     #[test]
     fn a_phone_does_not_learn_the_name_of_the_account() {
         let home = hub::user().display().to_string();
-        let answer = json!({ "path": format!("{home}\\games\\a.i64") }).to_string();
-        assert_eq!(safe(&answer), r#"{"path":"~\\games\\a.i64"}"#);
+        let answer = json!({ "path": format!("{home}\\demos\\a.i64") }).to_string();
+        assert_eq!(safe(&answer), r#"{"path":"~\\demos\\a.i64"}"#);
         assert_eq!([safe(&format!("{home}\\a")), safe(&format!("{}/a", home.replace('\\', "/"))), safe("a\\b")], ["~\\a", "~/a", "a\\b"]);
     }
 }

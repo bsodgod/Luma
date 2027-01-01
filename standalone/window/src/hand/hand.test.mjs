@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { ida } from "../idalog/ida.mjs";
 import { chain, hand, joined, sameFile } from "./hand.mjs";
 
-const FILE = "D:\\work\\game.exe.i64", SUM = "3f2a9c01b7de";
+const FILE = "D:\\work\\demo.exe.i64", SUM = "3f2a9c01b7de";
 
 /** A history with the two parts, in a folder of its own. "KEY" is a key here. */
 function book() {
@@ -85,18 +85,18 @@ test("a place with a key is left out, and the key is not kept", () => {
 
 test("it is known who gave a name, whatever the folder and the name of the database", () => {
   const b = book(), rename = func => ({ input: { batch: { func } } });
-  b.agent({ lists: JSON.stringify([{ id: "db-1", path: FILE, base: "0x0" }, { id: "db-2", path: "D:\\other\\game.exe.i64", base: "0x0" }]) });
+  b.agent({ lists: JSON.stringify([{ id: "db-1", path: FILE, base: "0x0" }, { id: "db-2", path: "D:\\other\\demo.exe.i64", base: "0x0" }]) });
   b.agent({ cwd: "Else", ...rename([{ addr: "0x140001000", name: "ByAgent" }]) });
   b.agent({ db: "DB-2", ...rename([{ addr: "0x140001000", name: "Elsewhere" }]) });
   b.agent({ ...rename([{ addr: "0x140004000", name: "Failed" }]), failed: true });
-  b.agent({ input: { batch: { local: { func_addr: "0x140001000", old: "v5", new: "health" } } } });
+  b.agent({ input: { batch: { local: { func_addr: "0x140001000", old: "v5", new: "credit" } } } });
   b.agent({ input: { batch: { data: [{ old: "dword_140005000", new: "g_count" }] } } });
-  b.agent({ tool: "set_comments", input: { items: [{ addr: "0x140001000", comment: "Lowers health" }] } });
+  b.agent({ tool: "set_comments", input: { items: [{ addr: "0x140001000", comment: "Lowers credit" }] } });
   const { ids } = b.plan("one", [name("0x140003000", "", "ByYou"), name("0x140006000", "", "Later")]);
   b.hand_done({ marks: [[ids[0], "done", "ByYou_0", ""]], end: true });
-  const { names, comments } = b.hand_known({ database: "d:/WORK/game.exe.idb" });
+  const { names, comments } = b.hand_known({ database: "d:/WORK/demo.exe.idb" });
   assert.deepEqual(names, { ByAgent: { by: "agent", ea: "0x140001000" }, g_count: { by: "agent", ea: "" }, ByYou_0: { by: "you", ea: "0x140003000" } });
-  assert.deepEqual(comments, { "0x140001000": { by: "agent", text: "Lowers health" } });
+  assert.deepEqual(comments, { "0x140001000": { by: "agent", text: "Lowers credit" } });
   // An agent that sets once more what stands there has not given it.
   b.agent({ ...rename([{ addr: "0x140003000", name: "ByYou_0" }]) });
   b.agent({ input: { batch: { data: [{ old: "Other", new: "ByYou_0" }] } } });
@@ -183,8 +183,8 @@ const call = (sort, tool, more = {}) => ({ sort, tool, began: 0, ts: 100, ...mor
 const ids = all => all.map(it => [it.at, it.log, it.state]);
 
 test("a name counts by itself, so an address inside the function and an old name do as well", () => {
-  const rows = [{ id: 1, kind: "func", ea: "0x140001250", new: "New" }, { id: 2, kind: "data", ea: "", new: "dword_1 → Speed" }, { id: 3, kind: "local", ea: "0x140001250", new: "v5 → health" }];
-  const all = [seen("name", "0x140001200", "", "New"), seen("name", "0x140009000", "auto aX", "Speed"), seen("name", "0x140003000", "", "ByHand"), seen("name", "0x140004000", "", "New", { person: true }), seen("name", "0x140005000", "", "health")];
+  const rows = [{ id: 1, kind: "func", ea: "0x140001250", new: "New" }, { id: 2, kind: "data", ea: "", new: "dword_1 → Speed" }, { id: 3, kind: "local", ea: "0x140001250", new: "v5 → credit" }];
+  const all = [seen("name", "0x140001200", "", "New"), seen("name", "0x140009000", "auto aX", "Speed"), seen("name", "0x140003000", "", "ByHand"), seen("name", "0x140004000", "", "New", { person: true }), seen("name", "0x140005000", "", "credit")];
   assert.deepEqual(ids(joined(call("names", "rename"), rows, all)), [["0x140001200", 1, "done"], ["0x140009000", 2, "done"]]);
 });
 
@@ -226,7 +226,7 @@ test("a place goes back to what stood there before the first of them", () => {
 });
 
 /** Four calls of an agent as `ida-pro-mcp` answers them, then what the plugin saw in their time. */
-const LISTS = { lists: JSON.stringify([{ database: "db-1", available: true, idb_path: FILE, health: { imagebase: "0x140000000" } }]) };
+const LISTS = { lists: JSON.stringify([{ database: "db-1", available: true, idb_path: FILE, credit: { imagebase: "0x140000000" } }]) };
 const RENAMED = { input: { batch: { func: [{ addr: "0x140001250", name: "New" }], data: [{ old: "dword_1", new: "Speed" }] } }, reply: JSON.stringify({ func: [{ addr: "0x140001250", old: "sub_140001200", name: "New" }], data: [{ addr: "0x140009000", old: "dword_1", new: "Speed" }], summary: { total: 2, ok: 2, failed: 0 } }) };
 const NOTED = { tool: "set_comments", input: { items: [{ addr: "0x140001200", comment: "does it" }, { addr: "0x140001210", comment: "x" }] }, reply: JSON.stringify([{ addr: "0x140001200", ok: true }, { addr: "0x140001210", error: "Failed to set decompiler comment at 0x140001210" }]) };
 const TYPED = { tool: "set_type", input: { edits: [{ addr: "0x140001210", kind: "function", signature: "int f(int)" }] }, reply: JSON.stringify([{ edit: { addr: "0x140001210" }, kind: "function", ok: true }]) };
@@ -325,7 +325,7 @@ test("a row, a chat, an agent, a time or one and all after it are taken back", (
 });
 
 test("one database at a time, and never another build in the same file", () => {
-  const b = book(), other = "D:\\other\\game.exe.i64";
+  const b = book(), other = "D:\\other\\demo.exe.i64";
   named(b, "0x10", "", "A", 0);
   named(b, "0x20", "", "B", 100, { db: "DB-2" }, { file: other });
   named(b, "0x20", "", "C", 200, { db: "DB-2" }, { file: other });
@@ -349,12 +349,12 @@ test("what is taken back is a change of the person's own, and can be taken back 
 });
 
 test("findings come in the order that was asked for, with their place as text", () => {
-  const b = book(), add = (id, more) => { const f = { id, name: `f${id}`, claim: "Runs.", kind: "function", status: "guess", doubt: "", program: "game.exe", build: `1.0.4 ${SUM}`, rva: "0000000000001000", base_known: 1, ...more }; b.run(`INSERT INTO findings(${Object.keys(f)}) VALUES(${Object.keys(f).map(() => "?")})`, ...Object.values(f)); };
+  const b = book(), add = (id, more) => { const f = { id, name: `f${id}`, claim: "Runs.", kind: "function", status: "guess", doubt: "", program: "demo.exe", build: `1.0.4 ${SUM}`, rva: "0000000000001000", base_known: 1, ...more }; b.run(`INSERT INTO findings(${Object.keys(f)}) VALUES(${Object.keys(f).map(() => "?")})`, ...Object.values(f)); };
   add(1); add(2, { kind: "field" }); add(3, { rva: "", doubt: "No", build: "" }); add(4, { rva: "ffffffffffffffff", base_known: 0 });
   assert.deepEqual(b.hand_findings({ ids: [4, 2, 9, 3, 1] }).map(f => [f.name, f.rva, f.base, f.doubt, f.sum]), [["f4", "0xffffffffffffffff", false, false, SUM], ["f2", "", true, false, SUM], ["f3", "", true, true, ""], ["f1", "0x1000", true, false, SUM]]);
   b.end();
 });
 
 test("the same file, however it is written", () => {
-  assert.deepEqual([["D:\\Games\\A.i64", "d:/games/a.idb"], ["D:\\Games\\A.i64", "D:\\Games\\B.i64"], ["a.i64", "a.i64"], ["", ""]].map(([a, b]) => sameFile(a, b)), [true, false, false, false]);
+  assert.deepEqual([["D:\\Demos\\A.i64", "d:/demos/a.idb"], ["D:\\Demos\\A.i64", "D:\\Demos\\B.i64"], ["a.i64", "a.i64"], ["", ""]].map(([a, b]) => sameFile(a, b)), [true, false, false, false]);
 });

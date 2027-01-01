@@ -184,7 +184,7 @@ impl Luma {
             .child(act("recipe-drop", "Delete", recipe, |this, r, _, cx| this.recipes_drop(&r.name, cx)))
     }
 
-    /// The part of the Share page that hands recipes on.
+    /// The part of "Share and about" that hands recipes on.
     pub fn recipes_shared(&self, cx: &mut Context<Self>) -> [Div; 2] {
         let export = button("share-recipes", "Export…").outline().on_click(cx.listener(|this, _, window, cx| {
             let all = this.parts.recipes.all().to_vec();

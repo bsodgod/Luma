@@ -15,9 +15,9 @@ const said = told => told.flatMap(line => line.say ?? []);
 
 /** A file with messages, a refusal, a finding, a list and an old chat, before it is damaged. */
 async function fill(ask, home) {
-  for (let i = 1; i <= TURNS; i++) await say(ask, home, `chat ${i % 9}`, `Question ${i} about marker${i}`, i === 7 ? "I'm sorry, but I can't help with that request." : `Answer ${i} of GetTakeDamage. ${"word ".repeat(100)}`, { tokens: 0 });
+  for (let i = 1; i <= TURNS; i++) await say(ask, home, `chat ${i % 9}`, `Question ${i} about marker${i}`, i === 7 ? "I'm sorry, but I can't help with that request." : `Answer ${i} of GetTakeAmount. ${"word ".repeat(100)}`, { tokens: 0 });
   await say(ask, home, "chat", "Look at it", "Seen.", { origin: ".check", tokens: 0 });
-  await ask({ op: "finding_save", cwd: home, chat: "x", by: "b/two", kind: "function", name: "TakeDamage", claim: "Takes health away.", program: "game.exe", proof: "It writes to the health." });
+  await ask({ op: "finding_save", cwd: home, chat: "x", by: "b/two", kind: "function", name: "TakeAmount", claim: "Takes credit away.", program: "demo.exe", proof: "It writes to the credit." });
   await ask({ op: "many_new", cwd: home, title: "All of it", spec: { text: "Look" }, state: {}, items: Array.from({ length: 50 }, (_, i) => [`item ${i}`]) });
   const folder = join(home, ".claude", "projects", "C--work"), file = join(folder, "one.jsonl"), line = (type, uuid, message, more) => JSON.stringify({ type, uuid, timestamp: "2026-01-05T10:00:00.000Z", sessionId: "s", message, ...more });
   mkdirSync(folder, { recursive: true });
@@ -44,9 +44,9 @@ const leaves = (file, name) => inFile(file, db => db.prepare("SELECT pageno FROM
 /** All that has words can be found again, also by the middle of one. */
 async function findable(ask, home, what) {
   assert.equal((await list(ask, home, "marker*")).turns.length, 100, what);
-  assert.equal((await list(ask, home, "takedam")).turns.length, 100, what);
+  assert.equal((await list(ask, home, "takeamo")).turns.length, 100, what);
   assert.match(await ask({ op: "tool", cwd: home, name: "history_search", args: { query: "marker300" } }), /\[turn:300\]/, what);
-  assert.equal((await ask({ op: "findings", cwd: home, query: "health" })).total, 1, what);
+  assert.equal((await ask({ op: "findings", cwd: home, query: "credit" })).total, 1, what);
   assert.equal((await ask({ op: "brought_list", query: "giraffe zoo" })).length, 1, what);
 }
 

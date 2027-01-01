@@ -98,6 +98,7 @@ impl Luma {
             .border_color(rgb(LINE))
             .child(div().flex_none().max_w(relative(0.6)).truncate().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(title))
             .child(small().flex_1().min_w_0().truncate().children(self.agent_line()))
+            .children(self.trail_button(cx))
             .map(|d| match agent {
                 true => d.child(button("side-full", "Open in Chat").ghost().on_click(cx.listener(|this, _, window, cx| {
                     this.swarm.side = None;

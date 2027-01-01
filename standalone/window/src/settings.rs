@@ -2,7 +2,7 @@
 
 mod told;
 
-use crate::{Answer, Luma};
+use crate::{Answer, Luma, Page};
 use crate::dialog::{body, foot};
 use crate::features::ALL;
 use crate::look::*;
@@ -69,27 +69,38 @@ const PERMISSIONS: [May; 3] = [
 
 /// The page shows one of these at a time.
 #[derive(Clone, Copy, Default, PartialEq)]
-enum Part {
+pub enum Part {
     #[default]
     Agents,
+    Instruct,
     Computer,
+    Artex,
     Talking,
     Notices,
     Keys,
     Phone,
+    Doors,
     Shortcuts,
     Kept,
+    Share,
 }
 
-const PARTS: [(Part, &str); 8] = [
+/// What stands for that part where a feature's page is asked for.
+pub const DOORS: Page = Page::More("doors");
+
+const PARTS: [(Part, &str); 12] = [
     (Part::Agents, "Agents"),
+    (Part::Instruct, "Instructions"),
     (Part::Computer, "Computer"),
+    (Part::Artex, "Artex"),
     (Part::Talking, "Talking"),
     (Part::Notices, "Notices and power"),
     (Part::Keys, "API keys"),
     (Part::Phone, "Phone"),
+    (Part::Doors, "Doors"),
     (Part::Shortcuts, "Shortcuts"),
     (Part::Kept, "OMP and Vault"),
+    (Part::Share, "Share and about"),
 ];
 
 /// What this page remembers.
@@ -117,8 +128,12 @@ impl Settings {
         self.part = Part::Keys;
     }
 
-    pub fn on_keys(&self) -> bool {
-        self.part == Part::Keys
+    pub fn on(&self, part: Part) -> bool {
+        self.part == part
+    }
+
+    pub fn on_share(&self) -> bool {
+        self.part == Part::Share
     }
 
     /// Closes the dialog of this page.
@@ -147,9 +162,19 @@ fn answered(word: &str) -> Value {
     word.parse::<u64>().map_or_else(|_| word.into(), Into::into)
 }
 
+/// The list of parts, and what lies between it and the part.
+const LIST: f32 = 170.;
+const BETWEEN: f32 = 36.;
+
 /// The list of parts does not fit beside the part, so it stands above.
 fn narrow() -> bool {
     Room::now().page < 700.
+}
+
+/// How wide a part is.
+pub fn wide() -> f32 {
+    let page = Room::now().page - 44.;
+    if narrow() { page } else { page - LIST - BETWEEN }
 }
 
 /// The head of a part. Under the list its name is in sight already.
@@ -276,13 +301,31 @@ impl Luma {
         cx.notify();
     }
 
+    /// Opens the page at this part.
+    pub fn open_settings(&mut self, part: Part, window: &mut Window, cx: &mut Context<Self>) {
+        self.settings.part = part;
+        self.keys.stop_recording();
+        self.go(Page::Settings, window, cx);
+    }
+
+    /// What the part on screen shows is read anew.
+    pub fn part_opened(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.settings.part {
+            Part::Keys => self.apikeys_opened(window, cx),
+            Part::Talking => self.speech_opened(cx),
+            Part::Doors => self.parts.doors.look(),
+            Part::Artex => self.artex_tune(window, cx),
+            _ => {}
+        }
+    }
+
     pub fn settings_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let (room, now) = (Room::now(), self.settings.part);
         let page = match now {
             Part::Agents if !self.loaded => empty(self.waiting("Loading Luma…")),
             Part::Agents => self.agents_part(cx),
-            // All of it is `computer`'s own.
-            Part::Computer => col(),
+            // All of it is the feature's own.
+            Part::Instruct | Part::Computer | Part::Artex => col(),
             Part::Talking => self.voice_part(cx),
             Part::Notices => self.notices_part(cx),
             Part::Keys => self.apikeys_part(cx),
@@ -290,6 +333,8 @@ impl Luma {
             Part::Shortcuts => self.shortcuts_part(cx),
             Part::Kept if !self.loaded => empty(self.waiting("Loading Luma…")),
             Part::Kept => self.kept_part(cx),
+            Part::Doors => col().child(opening("Doors", "Start chats from other programs on this PC.")).child(self.doors_page(cx)),
+            Part::Share => col().child(opening("Share and about", "Hand your setup to a friend, take one in, or bring in old chats.")).child(self.share_page(cx)),
         };
         let name = PARTS.iter().find(|p| p.0 == now).map_or("", |p| p.1);
         let more: Vec<_> = ALL.iter().filter_map(|f| f.settings.filter(|s| s.0 == name)).filter_map(|(_, draw)| draw(self, cx)).collect();
@@ -297,16 +342,14 @@ impl Luma {
         let open = |to: Part| {
             cx.listener(move |this: &mut Self, _: &ClickEvent, window, cx| {
                 this.settings.part = to;
-                if to == Part::Keys {
-                    this.apikeys_opened(window, cx);
-                }
-                if to == Part::Talking {
-                    this.speech_opened(cx);
-                }
+                this.part_opened(window, cx);
                 this.keys.stop_recording();
                 cx.notify();
             })
         };
+        // Something that came in by a door asks the person.
+        let doors = self.badge(DOORS).1;
+        let live = |to: Part| doors.filter(|_| to == Part::Doors);
         // Each part has its own place to scroll, so a new one starts at its top. A line under the pointer is a little wider than its text.
         let at = PARTS.iter().position(|p| p.0 == now).unwrap_or_default();
         let page = div().id(("settings", at)).flex_1().min_w_0().min_h_0().overflow_y_scroll().mx(px(-10.)).px(px(10.)).pb(px(40.)).child(page.w_full().max_w(px(760.)));
@@ -315,8 +358,8 @@ impl Luma {
             let edge = px(if room.tight() { 10. } else { 22. });
             return col().size_full().px(edge).child(row().flex_none().pt(px(10.)).pb(px(16.)).child(segment().flex_wrap().flex_shrink(1.).children(parts))).child(page).into_any_element();
         }
-        let parts = PARTS.map(|(to, name)| keyed(entry(SharedString::from(format!("settings-{name}")), to == now)).aria_label(name).text_color(rgb(if to == now { TEXT } else { SOFT })).when(to == now, |d| d.font_weight(FontWeight::MEDIUM)).child(name).on_click(open(to)));
-        div().flex().size_full().px(px(22.)).pt(px(18.)).gap(px(36.)).child(col().flex_none().w(px(170.)).gap(px(2.)).children(parts)).child(page).into_any_element()
+        let parts = PARTS.map(|(to, name)| keyed(entry(SharedString::from(format!("settings-{name}")), to == now)).aria_label(name).text_color(rgb(if to == now { TEXT } else { SOFT })).when(to == now, |d| d.font_weight(FontWeight::MEDIUM)).child(row().gap_2().child(name).children(live(to).map(dot))).on_click(open(to)));
+        div().flex().size_full().px(px(22.)).pt(px(18.)).gap(px(BETWEEN)).child(col().flex_none().w(px(LIST)).gap(px(2.)).children(parts)).child(page).into_any_element()
     }
 
     fn agents_part(&self, cx: &mut Context<Self>) -> Div {

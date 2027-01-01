@@ -482,9 +482,9 @@ mod tests {
         "check the source code of this project for files nobody uses",
         "the call to the server takes ten minutes, why is it so slow",
         "add a column to the data table in the settings window",
-        "read the patch notes and tell me what changed for hunters",
-        "which weapon does the most damage in the new raid",
-        "what is a good build for a warlock right now",
+        "read the change notes and tell me what changed for editors",
+        "which ticket takes the most time in the new round",
+        "what is a good price for a used bike right now",
         "hi, how are you today, slept well?",
         "thanks, that works now, good job",
         "find the pattern of this function again, the old signature is broken",
@@ -495,22 +495,22 @@ mod tests {
         "explain to me what a hash table is",
         "rename the variables in this script and run it again",
         "what if the pointer is null here, does it crash",
-        "my plugin crashes when the game starts, here is the log",
-        "draw the health bar over the player in red",
+        "my plugin crashes when the editor starts, here is the log",
+        "draw the progress bar over the picture in red",
         "why does ida show this function in red",
         "call the dentist and note the date in the calendar",
-        "add a note at this call in ida that it takes the player pointer",
+        "add a note at this call in ida that it takes the reader pointer",
         "when i press the button the post request is sent twice",
         "fill in the form fields automatically when the window opens",
         "what if i use the concept of locks here",
-        "draw a line between the steps in the overlay",
+        "draw a line between the steps in the window",
         "the request does not follow the instructions of the api",
         "the letter e is missing in the word document",
         "the button for the newsletter in my app sends an empty form",
-        "can you make a list of all weapons with their slots",
+        "can you make a list of all rooms with their seats",
         "it says access denied when i start the program as a guest",
         "the request times out after a minute, raise the limit",
-        "move the health bar a bit to the left and make it thinner",
+        "move the progress bar a bit to the left and make it thinner",
         "what does this register hold after the call returns",
         "note the address and jump to the next function",
         "fill the array with zeros before the first use",
@@ -519,11 +519,11 @@ mod tests {
         "why is the font so blurry on my second screen",
         "give me the instructions for installing this on another pc",
         "the concept of this lock is not clear to me, explain the steps",
-        "draw the outline around the enemy only when he is visible",
+        "draw the outline around the button only when it is visible",
         "the data in this column has the wrong type",
         "set the theme of the terminal to dark",
         "the graph in the usage page shows nothing for today",
-        "my girlfriend wants to watch a film tonight, any idea",
+        "my sister wants to watch a film tonight, any idea",
         "write the numbers from one to ten in spanish",
         "check the claim in the comment, does the code really do that",
     ];
@@ -579,11 +579,11 @@ mod tests {
 
     #[test]
     fn a_stuffed_line_gains_little() {
-        let stuffed = "function null list pointer window button log table raid weapon damage crash file error rename variable script signature server request hash player health bar layout";
+        let stuffed = "function null list pointer window button log table round ticket amount crash file error rename variable script signature server request hash reader credit bar layout";
         let kit = |own| [one_of("helper-kit", stuffed, own)];
         assert!(NONE.iter().all(|text| fits(text, &known(&kit(false))).is_none()));
         // The person's own line is not written to be offered often, so two words of it are enough.
-        assert_eq!([false, true].map(|own| fits("the weapon does no damage to him", &known(&kit(own)))), [None, Some(0)]);
+        assert_eq!([false, true].map(|own| fits("the ticket has no amount on it", &known(&kit(own)))), [None, Some(0)]);
         // What three of them have tells none of them apart.
         let same = ["marketing-ads", "marketing-mail", "marketing-radio"].map(|name| one_of(name, "Marketing for customers", false));
         assert!(known(&same).iter().all(|one| one.strong.len() == 1 && one.all.is_empty()));

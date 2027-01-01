@@ -4118,7 +4118,7 @@ dependencies = [
 
 [[package]]
 name = "luma-window"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "embed-resource",
  "futures",

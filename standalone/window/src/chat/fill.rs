@@ -23,10 +23,16 @@ use std::collections::{HashMap, HashSet};
 pub const FEATURE: Feature = Feature {
     id: "fill",
     news: Some(Luma::fill_news),
-    deeds: &[("clear-out", "Clear old tool output out of this chat", "", Luma::fill_key)],
+    deeds: &[("compact", "Compact this chat now", "", Luma::fill_compact), ("clear-out", "Clear old tool output out of this chat", "", Luma::fill_key)],
     dialog: Some((Luma::fill_form, Luma::fill_close)),
     ..BARE
 };
+
+/// OMP never sums up the newest 20,000 tokens.
+const SHORT: &str = "This chat is still too short to compact. Its newest part, about 15,000 words, always stays as it is.";
+/// What is typed to compact a chat, with what has to stay behind it.
+pub const TYPED: &str = "/compact";
+const SUMS: &str = "The model writes a summary of its beginning, and then knows only that of it. You still see everything.";
 
 /// From here on a chat gets slow and forgetful.
 const FULL: f32 = 70.;
@@ -81,6 +87,12 @@ pub(super) fn fill_wish(text: &str) -> Result<String, String> {
     if line.chars().count() > WISH { Err(format!("This is too long. {WISH} letters at most.")) } else { Ok(line) }
 }
 
+/// The wish behind `/compact`, if that is what was typed.
+pub(super) fn fill_typed(text: &str) -> Option<&str> {
+    let rest = text.trim().strip_prefix(TYPED)?;
+    (rest.is_empty() || rest.starts_with(char::is_whitespace)).then(|| rest.trim())
+}
+
 #[derive(Debug, PartialEq)]
 enum Went {
     Well,
@@ -113,12 +125,12 @@ fn said(making: Making, was: Option<f32>, is: Option<f32>, went: Option<Went>, f
         (Making::Shortens, None) => return Err("OMP ended before the chat was shorter.".into()),
         (_, Some(Went::Not(why))) => return Err(why.into()),
         (Making::Clears, Some(Went::Badly(why))) => return Err(format!("The old tool output could not be cleared out. {why}")),
-        (Making::Shortens, Some(Went::Badly(why))) => return Err(format!("The chat could not be shortened. {why}")),
-        (Making::Shortens, Some(Went::Nothing)) => "There is nothing to shorten yet.".into(),
+        (Making::Shortens, Some(Went::Badly(why))) => return Err(format!("The chat could not be compacted. {why}")),
+        (Making::Shortens, Some(Went::Nothing)) => SHORT.into(),
         (Making::Clears, Some(_)) if !freed => "There is no old tool output to clear out yet.".into(),
         (Making::Clears, _) => match less {
             // The number ends there, however much more there is.
-            Some((_, 100)) => "The old tool output is cleared out, but the chat is still full. Shorten it to a summary too, or start a new chat.".into(),
+            Some((_, 100)) => "The old tool output is cleared out, but the chat is still full. Compact it too, or start a new chat.".into(),
             Some((was, is)) if is < was => format!("The chat was {was}% full and is about {is}% full now. The model reads it anew with your next message."),
             Some((_, is)) => format!("Only a little could go. The chat is still {is}% full."),
             None => "The old tool output is cleared out. The model reads the chat anew with your next message.".into(),
@@ -135,7 +147,7 @@ fn said(making: Making, was: Option<f32>, is: Option<f32>, went: Option<Went>, f
 pub(super) fn stopped(making: Option<Making>) -> &'static str {
     match making {
         Some(Making::Clears) => "Clearing out was stopped. The old tool output may be gone already.",
-        _ => "Shortening was stopped. The chat is as it was.",
+        _ => "Compacting was stopped. The chat is as it was.",
     }
 }
 
@@ -159,6 +171,34 @@ impl Luma {
         let costs = self.model_of(self.chat()).is_some_and(|m| self.fill_costs(&m));
         let text = if costs { format!("{CLEARS} {COSTS}") } else { CLEARS.into() };
         self.confirm("Clear out old tool output?", text, "Clear out", move |this, window, cx| this.fill_clear(&id, false, window, cx), cx);
+    }
+
+    /// From Ctrl+K.
+    fn fill_compact(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.page != Page::Chat && !self.beside() {
+            self.go(Page::Chat, window, cx);
+        }
+        let id = self.current.clone();
+        if let Err(why) = self.fill_ready(&id) {
+            return self.say(why, window, cx);
+        }
+        // What costs money is said before.
+        let costs = self.model_of(self.chat()).is_some_and(|m| !self.fill_cost(&m).is_empty());
+        if costs { self.fill_ask_wish(window, cx) } else { self.fill_shorten(&id, "", false, window, cx) }
+    }
+
+    /// Does what was typed after `/compact`. True if it began.
+    pub(super) fn fill_by_word(&mut self, wish: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let id = self.current.clone();
+        match fill_wish(wish).and_then(|wish| self.fill_ready(&id).map(|()| wish)) {
+            Ok(wish) if wish.is_empty() => self.fill_compact(window, cx),
+            Ok(wish) => self.fill_shorten(&id, &wish, false, window, cx),
+            Err(why) => {
+                self.say(why, window, cx);
+                return false;
+            }
+        }
+        true
     }
 
     /// Whether room can be made in a chat now, or why not.
@@ -307,40 +347,48 @@ impl Luma {
             .child(field(STAYS, Input::new(&form.input).aria_label(STAYS)))
             .child(small().child("You can leave this empty. It is a wish and no promise: ask for an address before you rely on it. The summary is kept in the project's Vault too, so name no passwords."))
             .when(!cost.is_empty(), |d| d.child(small().text_color(rgb(WAIT)).child(cost)));
-        let go = button("shorten-go", "Shorten").primary().on_click(once(cx, |this, window, cx| this.fill_wished(window, cx)));
+        let go = button("shorten-go", "Compact").primary().on_click(once(cx, |this, window, cx| this.fill_wished(window, cx)));
         let foot = foot().flex_wrap().justify_end().children(wrong(form.wrong.clone())).child(self.cancel("Cancel", cx)).child(go);
-        Some(self.modal(460., "Shorten this chat", "The model writes a summary of its beginning and then knows only that of it. You still see everything here.", text, foot, cx))
+        Some(self.modal(460., "Compact this chat", SUMS, text, foot, cx))
     }
 
     /// How full the chat is; a click offers to make room.
     pub(super) fn fill_ring(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let chat = self.chat()?;
-        let full = chat.full.filter(|_| !chat.messages.is_empty() && !chat.apart())?;
+        if chat.messages.is_empty() || chat.apart() {
+            return None;
+        }
+        // OMP does not know it for every model.
+        let full = chat.full;
+        let level = full.map_or("The model reads all of this chat each time".into(), |full| format!("This chat is {full:.0}% full"));
+        let tip = format!("{level}. Click to compact it.");
         let (busy, view) = (chat.running() || chat.shortening || chat.link.is_none() || self.in_swarm(chat), cx.entity());
         let costs = self.model_of(Some(chat)).is_some_and(|m| self.fill_costs(&m));
         let list = move |menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
-            let about = move |_: &mut Window, _: &mut App| col().w(px(270.)).py_1().child(format!("This chat is {full:.0}% full")).child(small().child("The model reads all of it each time. A full chat gets slower and forgets details."));
+            let level = level.clone();
+            let about = move |_: &mut Window, _: &mut App| col().w(px(270.)).py_1().child(level.clone()).child(small().child("A full chat gets slower and forgets details."));
             let line = |name: &'static str, about: String| PopupMenuItem::element(move |_, _| col().w(px(270.)).py_1().child(name).child(small().child(about.clone()))).accessibility_label(name).disabled(busy);
-            let (one, two, three) = (view.clone(), view.clone(), view.clone());
+            let (one, two, three, four) = (view.clone(), view.clone(), view.clone(), view.clone());
             menu.item(PopupMenuItem::element(about).disabled(true))
                 .separator()
+                .item(line("Compact now", SUMS.into()).on_click(move |_, window, cx| four.update(cx, |this, cx| this.fill_compact(window, cx))))
+                .item(line("Compact, but keep…", "The same, and you say what has to stay in the summary.".into()).on_click(move |_, window, cx| two.update(cx, |this, cx| this.fill_ask_wish(window, cx))))
                 .item(line("Clear out old tool output", if costs { format!("{CLEARS} {COSTS}") } else { CLEARS.into() }).on_click(move |_, window, cx| one.update(cx, |this, cx| {
                     let id = this.current.clone();
                     this.fill_clear(&id, false, window, cx);
                 })))
-                .item(line("Shorten to a summary…", "The model writes a summary of its beginning. You can say what has to stay in it.".into()).on_click(move |_, window, cx| two.update(cx, |this, cx| this.fill_ask_wish(window, cx))))
                 .item(PopupMenuItem::new("New chat").on_click(move |_, window, cx| three.update(cx, |this, cx| this.new_chat(window, cx))))
         };
-        let color = if full >= FULL { WAIT } else { SOFT };
-        let ring = ProgressCircle::new("fill").value(full.max(3.)).color(rgb(color)).with_size(px(14.));
-        Some(Button::new("full").ghost().small().tooltip(format!("This chat is {full:.0}% full")).accessibility_label("How full the chat is").child(ring).dropdown_menu(list))
+        let color = if full.is_some_and(|full| full >= FULL) { WAIT } else { SOFT };
+        let ring = ProgressCircle::new("fill").value(full.unwrap_or_default().max(3.)).color(rgb(color)).with_size(px(14.));
+        Some(Button::new("full").ghost().small().tooltip(tip).accessibility_label("How full the chat is").child(row().gap(px(5.)).child(ring).when(!Room::now().tight(), |d| d.child(small().text_size(px(11.5)).text_color(rgb(color)).child("Compact")))).dropdown_menu(list))
     }
 
     pub(super) fn shortening_line(&self) -> Option<AnyElement> {
         let chat = self.chat().filter(|c| c.shortening)?;
         let words = match chat.making {
             Some(Making::Clears) => "Clearing out old tool output.",
-            _ => "Shortening the chat. The model writes a summary of its beginning.",
+            _ => "Compacting the chat. The model writes a summary of its beginning.",
         };
         Some(row().w_full().h(px(28.)).gap_2().child(Spinner::new().small()).child(small().child(words)).into_any_element())
     }
@@ -349,7 +397,7 @@ impl Luma {
 #[cfg(test)]
 mod tests {
     use super::Making::{Clears, Shortens};
-    use super::{WISH, Went, cleared, fill_wish, said, stopped, way, went};
+    use super::{SHORT, WISH, Went, cleared, fill_typed, fill_wish, said, stopped, way, went};
     use crate::chat::Chat;
     use serde_json::json;
 
@@ -368,6 +416,12 @@ mod tests {
         let not = |why: &str| said(Shortens, Some(95.), Some(95.), Some(failed(why)), false).unwrap_err();
         assert!(not("Handoff input does not fit the model's context window").starts_with("The chat is too full for that."));
         assert!(not("Handoff generation produced an unusable response").starts_with("The model wrote no summary that can be used, or refused to."));
+    }
+
+    #[test]
+    fn a_chat_is_compacted_by_a_word() {
+        assert_eq!([" /compact ", "/compact keep all  names", "/compact\nnames"].map(fill_typed), [Some(""), Some("keep all  names"), Some("names")]);
+        assert_eq!(["/compacts", "compact", "say /compact", "/comp"].map(fill_typed), [None; 4]);
     }
 
     #[test]
@@ -403,16 +457,16 @@ mod tests {
         for (was, is) in [(None, None), (Some(85.), None), (Some(20.), Some(21.))] {
             assert_eq!(ok(Shortens, was, is, false), "The chat is shorter now. The model keeps a summary of what is gone.");
         }
-        assert_eq!(said(Shortens, Some(3.), Some(3.), Some(Went::Nothing), false), Ok("There is nothing to shorten yet.".into()));
+        assert_eq!(said(Shortens, Some(3.), Some(3.), Some(Went::Nothing), false), Ok(SHORT.into()));
     }
 
     #[test]
     fn it_says_what_went_wrong() {
         let why = |making, went| said(making, Some(85.), None, went, false).unwrap_err();
         assert_eq!(why(Clears, Some(Went::Badly("No room on the disk.".into()))), "The old tool output could not be cleared out. No room on the disk.");
-        assert_eq!(why(Shortens, Some(Went::Badly("no such model".into()))), "The chat could not be shortened. no such model");
+        assert_eq!(why(Shortens, Some(Went::Badly("no such model".into()))), "The chat could not be compacted. no such model");
         assert_eq!([why(Clears, None), why(Shortens, None)], ["OMP ended before the chat was cleared out.", "OMP ended before the chat was shorter."]);
-        assert!(stopped(Some(Clears)).starts_with("Clearing out was stopped.") && stopped(None).starts_with("Shortening was stopped."));
+        assert!(stopped(Some(Clears)).starts_with("Clearing out was stopped.") && stopped(None).starts_with("Compacting was stopped."));
     }
 
     #[test]

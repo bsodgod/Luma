@@ -283,14 +283,14 @@ test("a folder without Latin letters is not the home folder", async () => {
 });
 
 test("a database is found among many files, and first", async () => {
-  const project = at("projects", "game");
+  const project = at("projects", "demo");
   mkdirSync(join(project, "bin"), { recursive: true });
   for (let i = 0; i < 45; i++) writeFileSync(join(project, "bin", `a${i}.dll`), "");
-  writeFileSync(join(project, "game.exe.i64"), "");
+  writeFileSync(join(project, "demo.exe.i64"), "");
   await backend(async ask => {
     const own = (await look(ask, project)).disassembler.workspaceBinaries, scanned = (await ask("scan_disasm_dir", { dir: project })).data.binaries;
     // One more than the window shows, so that it can say that there are more.
-    assert.deepEqual([own[0].name, own.length, scanned[0].name, scanned.length], ["game.exe.i64", 21, "game.exe.i64", 41]);
+    assert.deepEqual([own[0].name, own.length, scanned[0].name, scanned.length], ["demo.exe.i64", 21, "demo.exe.i64", 41]);
   });
   // Everything else waits for the walk, so it soon ends once the list is full. Here each look at the clock takes a second.
   const walk = /function scanWorkspaceBinaries[\s\S]*?\n}/.exec(readFileSync(join(own, "mcp-app/dist/hub-rpc.mjs"), "utf8"))[0];
@@ -299,7 +299,7 @@ test("a database is found among many files, and first", async () => {
   let clock = 0;
   const found = new Function("fs3", "path3", "SKIP_DIRS2", "BIN_EXTS", "Date", `${walk}; return scanWorkspaceBinaries;`)(slow, path, new Set(), new Set([".dll", ".i64"]), { now: () => clock += 1e3 });
   assert.deepEqual([found(project, 20).length, looks.length], [20, 2]);
-  assert.deepEqual([found(project, 60)[0].name, looks.length], ["game.exe.i64", 13]);
+  assert.deepEqual([found(project, 60)[0].name, looks.length], ["demo.exe.i64", 13]);
 });
 
 test("OMP is asked for its models once, and again when the person wants it", async () => {
@@ -555,14 +555,14 @@ test("documents that name each other's files belong together, and follow a move"
 test("a chat hears which documents its new one may belong to", async () => {
   await vault(async call => {
     const write = (path, content) => call("vault_write", { path, content });
-    await write("02-Notes/inventory-offsets.md", "# Inventory offsets\n\nItemTable and bucket_index at 0x1400123a0.\n");
+    await write("02-Notes/invoice-columns.md", "# Invoice columns\n\nRowTable and column_index at line 12.\n");
     await write("02-Notes/weather.md", "# Weather\n\nRain.\n");
-    const said = await write("02-Notes/inventory-use.md", "# How the inventory is used\n\nbucket_index comes from ItemTable.\n");
-    assert.match(said, /^Created 02-Notes\/inventory-use\.md .*\nIt links to no other document\. These may be about the same: \[\[02-Notes\/inventory-offsets\]\]\. Link those that are/);
+    const said = await write("02-Notes/invoice-use.md", "# How the invoice is used\n\ncolumn_index comes from RowTable.\n");
+    assert.match(said, /^Created 02-Notes\/invoice-use\.md .*\nIt links to no other document\. These may be about the same: \[\[02-Notes\/invoice-columns\]\]\. Link those that are/);
     assert.ok(!said.includes("weather"));
     // Not again once it has a link, and not for a session.
-    assert.ok(!(await write("02-Notes/inventory-use.md", "# How the inventory is used\n\nbucket_index, see [[inventory-offsets]].\n")).includes("links to no"));
-    assert.ok(!(await write("03-Sessions/2026-01-01-x.md", "# Inventory\n\nbucket_index ItemTable\n")).includes("links to no"));
+    assert.ok(!(await write("02-Notes/invoice-use.md", "# How the invoice is used\n\ncolumn_index, see [[invoice-columns]].\n")).includes("links to no"));
+    assert.ok(!(await write("03-Sessions/2026-01-01-x.md", "# Invoice\n\ncolumn_index RowTable\n")).includes("links to no"));
   });
 });
 

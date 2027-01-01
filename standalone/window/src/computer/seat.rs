@@ -114,7 +114,8 @@ fn edition() -> String {
     String::from_utf16_lossy(&text[..(long as usize / 2).saturating_sub(1).min(64)])
 }
 
-fn guard(data: &[u8], back: bool) -> Told<Vec<u8>> {
+/// Encrypts something so that only this account of Windows can read it, or reads it back.
+pub fn guard(data: &[u8], back: bool) -> Told<Vec<u8>> {
     let from = CRYPT_INTEGER_BLOB { cbData: data.len() as u32, pbData: data.as_ptr().cast_mut() };
     let mut to = CRYPT_INTEGER_BLOB::default();
     // SAFETY: Windows gives a buffer as long as it says, which is given back once.
@@ -156,7 +157,13 @@ pub fn remove() -> Told<()> {
 /// Runs Luma with the rights of an administrator and waits for it.
 fn raised(args: &str) -> Told<()> {
     let _ = std::fs::remove_file(said());
-    let (own, args) = (HSTRING::from(std::env::current_exe().map_err(|e| e.to_string())?.as_path()), HSTRING::from(args));
+    let own = std::env::current_exe().map_err(|e| e.to_string())?;
+    if raise(&own, args)? == 0 { Ok(()) } else { Err(std::fs::read_to_string(said()).unwrap_or("Windows did not do it.".into())) }
+}
+
+/// Runs a program with the rights of an administrator, which Windows asks the person for, and waits for it. Gives its code.
+pub fn raise(program: &Path, args: &str) -> Told<u32> {
+    let (own, args) = (HSTRING::from(program), HSTRING::from(args));
     let mut how = SHELLEXECUTEINFOW { cbSize: size_of::<SHELLEXECUTEINFOW>() as u32, fMask: SEE_MASK_NOCLOSEPROCESS, lpVerb: w!("runas"), lpFile: PCWSTR(own.as_ptr()), lpParameters: PCWSTR(args.as_ptr()), nShow: SW_HIDE.0, ..Default::default() };
     let mut code = 1;
     // SAFETY: the texts live until the call returns, and the handle is closed.
@@ -166,7 +173,7 @@ fn raised(args: &str) -> Told<()> {
         let _ = GetExitCodeProcess(how.hProcess, &mut code);
         let _ = CloseHandle(how.hProcess);
     }
-    if code == 0 { Ok(()) } else { Err(std::fs::read_to_string(said()).unwrap_or("Windows did not do it.".into())) }
+    Ok(code)
 }
 
 const MAKE: &str = include_str!("seat-make.ps1");

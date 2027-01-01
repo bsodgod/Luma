@@ -188,6 +188,7 @@ impl Luma {
         let (color, name) = if model.is_empty() { (None, "Pick a model".into()) } else { (Some(maker(&model)), name) };
         let access = cyber::word(&model);
         let view = self.picker.view.clone();
+        let whole = model.clone();
         Some(div().flex_none().child(Combobox::new(&self.picker.state).appearance(false).render_trigger(move |list, _, _| {
             let caret = Icon::new(IconName::ChevronDown).xsmall().text_color(rgb(DIM));
             row().id("model").test_support().aria_label("Model").gap_1().h(px(24.)).px_2().rounded(px(6.)).text_size(px(12.)).cursor_pointer().hover(|d| d.bg(rgb(HOVER))).children(color.map(dot)).child(name.clone()).children(access.map(tag)).children(left.as_ref().map(|left| {
@@ -196,7 +197,15 @@ impl Luma {
                 small().id("model-left").text_color(rgb(left.color())).child(left.short()).when(!list.is_open(), |d| d.tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx)))
             })).child(caret)
         }).footer(move |_, _| {
-            let view = view.clone();
+            let (view, whole) = (view.clone(), whole.clone());
+            let told = view.clone();
+            let tell = (!whole.is_empty()).then(|| button("model-instructions", "Instructions…").ghost().accessibility_label("Instructions for this model").on_click(move |_, window, cx| {
+                window.dispatch_action(Box::new(gpui_kit::base::actions::Cancel), cx);
+                let (view, whole) = (told.clone(), whole.clone());
+                window.on_next_frame(move |window, cx| {
+                    let _ = view.update(cx, |this, cx| this.instruct_for(whole, window, cx));
+                });
+            }));
             row().px_2().py(px(5.)).child(button("ask-several", "Ask several…").ghost().accessibility_label("Ask several models at once").on_click(move |_, window, cx| {
                 // The list closes first, and gives the keyboard back to the button it hangs on.
                 window.dispatch_action(Box::new(gpui_kit::base::actions::Cancel), cx);
@@ -204,7 +213,7 @@ impl Luma {
                 window.on_next_frame(move |window, cx| {
                     let _ = view.update(cx, |this, cx| this.versus_ask(window, cx));
                 });
-            }))
+            })).children(tell)
         }).search_placeholder("Search models…").menu_width(px(420.)).menu_max_h(px(400.)).empty(|_, _| small().p_4().child("No model matches."))))
     }
 }

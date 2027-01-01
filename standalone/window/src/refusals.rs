@@ -267,6 +267,11 @@ impl Luma {
         });
     }
 
+    /// Keeps one that came in no chat.
+    pub fn keep_refusal(&mut self, one: Value, cx: &mut Context<Self>) {
+        self.ask_refusals(one, cx, |this, _, cx| this.list_refusals(cx));
+    }
+
     fn open_refusal(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         if !self.keep_note(window, cx) {
             return;

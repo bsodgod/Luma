@@ -219,7 +219,7 @@ mod tests {
 
     /// A place that an agent named, with something else.
     fn spot(more: Value) -> Spot {
-        let mut it = json!({ "ea": "0x140001230", "sets": [{ "kind": "name", "was": "CPlayer_Update", "new": "" }], "chat": "a", "when": 5 });
+        let mut it = json!({ "ea": "0x140001230", "sets": [{ "kind": "name", "was": "CReader_Update", "new": "" }], "chat": "a", "when": 5 });
         it.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
         Spot { by: "“Name the parser”".into(), ..serde_json::from_value(it).unwrap() }
     }
@@ -241,10 +241,10 @@ mod tests {
 
     #[test]
     fn what_the_agent_set_still_stands_there() {
-        assert_eq!(said(spot(json!({})), json!(["CPlayer_Update", "start"])), is("CPlayer_Update", "sub_140001230", true, true, ""));
+        assert_eq!(said(spot(json!({})), json!(["CReader_Update", "start"])), is("CReader_Update", "sub_140001230", true, true, ""));
         assert_eq!(said(spot(sets("name", "Speed", "auto dword_9000")), json!(["Speed", ""])), is("Speed", "dword_9000", true, true, ""));
         assert_eq!(said(spot(sets("name", "Speed", "")), json!(["Speed", ""])).1, "IDA's own name");
-        assert_eq!(said(spot(sets("cmt", "Lowers\nhealth", "")), json!(["Lowers\nhealth", "inside"])), is("Lowers health", "No comment", true, true, ""));
+        assert_eq!(said(spot(sets("cmt", "Lowers\ncredit", "")), json!(["Lowers\ncredit", "inside"])), is("Lowers credit", "No comment", true, true, ""));
         assert_eq!(said(spot(sets("type", "int(int)", "")), json!(["int(int)", "start"])), is("int(int)", "No type", true, true, ""));
         assert_eq!(said(spot(sets("bytes", "cccc", "9090")), json!(["cccc", "inside"])), is("cc cc", "90 90", true, true, ""));
         assert!(spot(json!({})).asks()[1]["kind"] == "func" && spot(sets("data", "int", "")).asks()[0]["kind"] == "type");
@@ -256,10 +256,10 @@ mod tests {
             spot.later = Some(Later { chat: chat.into(), now: now.into(), by: "“Check the parser”".into() });
             spot
         };
-        assert_eq!(said(later(spot(json!({})), "b", "CPlayer_Tick"), json!(["CPlayer_Tick", "start"])), is("CPlayer_Tick", "sub_140001230", false, true, "“Check the parser” set it to CPlayer_Tick since."));
+        assert_eq!(said(later(spot(json!({})), "b", "CReader_Tick"), json!(["CReader_Tick", "start"])), is("CReader_Tick", "sub_140001230", false, true, "“Check the parser” set it to CReader_Tick since."));
         // Somebody that Luma knows nothing of, at once or after the other chat.
-        assert_eq!(said(spot(json!({})), json!(["CPlayer_Tick", "start"])).4, "You or another program set it to CPlayer_Tick since.");
-        assert_eq!(said(later(spot(json!({})), "b", "CPlayer_Tick"), json!(["Mine", "start"])).4, "You or another program set it to Mine since.");
+        assert_eq!(said(spot(json!({})), json!(["CReader_Tick", "start"])).4, "You or another program set it to CReader_Tick since.");
+        assert_eq!(said(later(spot(json!({})), "b", "CReader_Tick"), json!(["Mine", "start"])).4, "You or another program set it to Mine since.");
         assert_eq!(said(spot(sets("name", "A", "B")), json!(["", "start"])), is("sub_140001230", "B", false, true, "You or another program took the name away since."));
         assert_eq!(said(spot(sets("cmt", "x", "Old")), json!(["y", ""])).4, "You or another program changed it since.");
         assert_eq!(said(spot(sets("cmt", "x", "Old")), json!(["", ""])).4, "You or another program took it away since.");
@@ -267,20 +267,20 @@ mod tests {
 
     #[test]
     fn where_somebody_else_was_in_between_it_goes_back_to_theirs() {
-        let mut it = sets("name", "A3", "CPlayer_Think");
+        let mut it = sets("name", "A3", "CReader_Think");
         it["over"] = true.into();
-        assert_eq!(said(spot(it), json!(["A3", "start"])), is("A3", "CPlayer_Think", true, true, "It goes back to CPlayer_Think, which somebody else set in between."));
+        assert_eq!(said(spot(it), json!(["A3", "start"])), is("A3", "CReader_Think", true, true, "It goes back to CReader_Think, which somebody else set in between."));
     }
 
     #[test]
     fn what_changed_while_something_else_ran_is_not_ticked() {
-        assert_eq!(said(spot(json!({ "maybe": true })), json!(["CPlayer_Update", "start"])), is("CPlayer_Update", "sub_140001230", false, true, "This changed while the script ran. It may have been you."));
+        assert_eq!(said(spot(json!({ "maybe": true })), json!(["CReader_Update", "start"])), is("CReader_Update", "sub_140001230", false, true, "This changed while the script ran. It may have been you."));
     }
 
     #[test]
     fn what_cannot_go_back_says_why() {
-        assert_eq!(said(spot(sets("data", "Player", "int")), json!(["Player", ""])), is("Player", "int", false, false, "Luma cannot take back the type of data yet."));
-        assert_eq!(said(spot(json!({})), json!([null, null])), is("CPlayer_Update", "", false, false, "This is not in the program any more."));
+        assert_eq!(said(spot(sets("data", "Reader", "int")), json!(["Reader", ""])), is("Reader", "int", false, false, "Luma cannot take back the type of data yet."));
+        assert_eq!(said(spot(json!({})), json!([null, null])), is("CReader_Update", "", false, false, "This is not in the program any more."));
         assert_eq!(said(spot(json!({})), Value::Null).4, "This is not in the program any more.");
     }
 
@@ -312,15 +312,15 @@ mod tests {
 
     #[test]
     fn only_the_database_it_was_made_in() {
-        let past = Past { file: "D:\\work\\game.exe.i64".into(), sum: SUM.into(), base: "0x140000000".into(), ..Default::default() };
-        let own = Here { pid: 7, v: 2, database: "d:/work/game.exe.i64".into(), sum: SUM.into(), base: 0x140000000, ..Default::default() };
+        let past = Past { file: "D:\\work\\demo.exe.i64".into(), sum: SUM.into(), base: "0x140000000".into(), ..Default::default() };
+        let own = Here { pid: 7, v: 2, database: "d:/work/demo.exe.i64".into(), sum: SUM.into(), base: 0x140000000, ..Default::default() };
         assert_eq!(past.window(std::slice::from_ref(&own)).map(|h| h.pid), Ok(7));
         let why = |here: Here| past.window(&[here]).unwrap_err();
         assert!(why(Here { v: 1, ..own.clone() }).contains("from an older Luma"));
-        assert_eq!(why(Here { sum: "9be1c07a52d3".into(), ..own.clone() }), "game.exe.i64 is from another build now. Luma does not take back into that.");
-        assert_eq!(why(Here { base: 0x7FF600000000, ..own.clone() }), "game.exe.i64 begins at 0x7FF600000000 now and began at 0x140000000 then. Luma does not take back across that.");
+        assert_eq!(why(Here { sum: "9be1c07a52d3".into(), ..own.clone() }), "demo.exe.i64 is from another build now. Luma does not take back into that.");
+        assert_eq!(why(Here { base: 0x7FF600000000, ..own.clone() }), "demo.exe.i64 begins at 0x7FF600000000 now and began at 0x140000000 then. Luma does not take back across that.");
         // The same program from another file is another database.
-        assert_eq!(why(Here { database: "D:\\copy\\game.exe.i64".into(), ..own }), "Open game.exe.i64 in IDA first. That is where these changes were made.");
+        assert_eq!(why(Here { database: "D:\\copy\\demo.exe.i64".into(), ..own }), "Open demo.exe.i64 in IDA first. That is where these changes were made.");
         assert!(past.window(&[]).unwrap_err().contains("start IDA again once"));
     }
 }

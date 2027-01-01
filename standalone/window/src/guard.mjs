@@ -356,7 +356,7 @@ function helpers(pi) {
 const NAMES = { ida: "IDA", ghidra: "Ghidra", binja: "Binary Ninja" };
 
 /**
- * Looks into programs (`game.exe:main`) without running anything that lies in the project. Where the person wants to be
+ * Looks into programs (`demo.exe:main`) without running anything that lies in the project. Where the person wants to be
  * asked, `ask.yml` has it off, and this turns it on for one call at a time, after a yes. If a new OMP has moved the
  * parts this needs, it just stays off there.
  */

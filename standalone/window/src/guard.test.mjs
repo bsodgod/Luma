@@ -220,7 +220,7 @@ test("what a project says about itself does not take the place of the person's o
 });
 
 test("an agent of its own opens the one program it was started for", async () => {
-  const opens = async (path, { hasUI = false, says, given = join(work, "Game.exe") } = {}) => {
+  const opens = async (path, { hasUI = false, says, given = join(work, "Demo.exe") } = {}) => {
     process.env.LUMA_OPENS = given;
     delete globalThis[Symbol.for("luma.disassembler")];
     const one = await chat("ask", { says, hasUI });
@@ -229,11 +229,11 @@ test("an agent of its own opens the one program it was started for", async () =>
     delete process.env.LUMA_OPENS;
     return [said?.block ? said.reason : "goes on", one.asked.length];
   };
-  assert.deepEqual([await opens("game.exe:main"), await opens(`${join(work, "GAME.EXE")}:main`)], [["goes on", 0], ["goes on", 0]]);
+  assert.deepEqual([await opens("demo.exe:main"), await opens(`${join(work, "DEMO.EXE")}:main`)], [["goes on", 0], ["goes on", 0]]);
   // Nobody is there to say no, so it does not say that somebody did.
   assert.deepEqual(await opens("other.exe:main"), ["Nobody can be asked here, so this is refused.", 1]);
   assert.match((await opens("other.exe:main", { hasUI: true }))[0], /^The person does not want this file/);
-  assert.deepEqual(await opens("game.exe:main", { hasUI: true, given: "", says: () => true }), ["goes on", 1]);
+  assert.deepEqual(await opens("demo.exe:main", { hasUI: true, given: "", says: () => true }), ["goes on", 1]);
 });
 
 test("the window hears once which tools there are", async () => {

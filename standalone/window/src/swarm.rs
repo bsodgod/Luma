@@ -358,7 +358,7 @@ fn cleared(swarms: usize, runs: usize) -> String {
 impl Swarm {
     pub fn new(window: &mut Window, cx: &mut Context<Luma>) -> Self {
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Filter runs…"));
-        let net = cx.new(Net::new);
+        let net = cx.new(|cx| Net::new("Click an agent to open its chat.", 1., cx));
         let _watching = [
             cx.subscribe(&search, |_, _, event: &InputEvent, cx| if matches!(event, InputEvent::Change) { cx.notify() }),
             cx.subscribe_in(&net, window, |this, _, asked: &Asked, window, cx| match asked {
@@ -466,7 +466,7 @@ pub fn here(at: &str) -> Option<[u16; 6]> {
 }
 
 /// The time of day here, of a time in UTC.
-fn clock(at: &str) -> String {
+pub fn clock(at: &str) -> String {
     here(at).map_or(at.into(), |[.., hour, minute, second]| format!("{hour:02}:{minute:02}:{second:02}"))
 }
 
@@ -1145,8 +1145,8 @@ impl Luma {
         let chats: Vec<_> = self.open_chats().collect();
         let active = self.runs().iter().filter(|r| r.running()).count() + chats.iter().filter(|c| c.running()).count();
         let mut all = vec![
-            Item { kind: Kind::Core, id: String::new(), label: "Orchestrator".into(), sub: if active > 0 { format!("{active} active") } else { "Luma".into() }, tone: if active > 0 { Tone::Good } else { Tone::Own }, live: active > 0, swarm: None, act: None, by: String::new() },
-            Item { kind: Kind::Vault, id: String::new(), label: short(or(snapshot.vault.called(), "Vault"), 20), sub: format!("{} docs", snapshot.vault.note_count), tone: Tone::Own, live: true, swarm: None, act: None, by: String::new() },
+            Item { kind: Kind::Core, id: String::new(), label: "Orchestrator".into(), sub: if active > 0 { format!("{active} active") } else { "Luma".into() }, tone: if active > 0 { Tone::Good } else { Tone::Own }, live: active > 0, on: None, act: None, by: String::new() },
+            Item { kind: Kind::Vault, id: String::new(), label: short(or(snapshot.vault.called(), "Vault"), 20), sub: format!("{} docs", snapshot.vault.note_count), tone: Tone::Own, live: true, on: None, act: None, by: String::new() },
         ];
         all.extend(snapshot.mcps.iter().map(|(id, m)| {
             let state = m.status.as_deref().unwrap_or("mcp");
@@ -1156,12 +1156,12 @@ impl Luma {
                 _ if ready => "ready".into(),
                 _ => state.into(),
             };
-            Item { kind: Kind::Mcp, id: id.clone(), label: short(m.name.as_deref().unwrap_or(id), 20), sub, tone: if ready { Tone::Good } else { Tone::Off }, live: ready, swarm: None, act: None, by: String::new() }
+            Item { kind: Kind::Mcp, id: id.clone(), label: short(m.name.as_deref().unwrap_or(id), 20), sub, tone: if ready { Tone::Good } else { Tone::Off }, live: ready, on: None, act: None, by: String::new() }
         }));
         all.extend(snapshot.runs_summary.swarms.iter().map(|s| {
             let (live, end) = (s.status == "running", s.id.chars().count().saturating_sub(4));
             let tone = if live { Tone::Good } else if s.status == "error" { Tone::Bad } else { Tone::Own };
-            Item { kind: Kind::Swarm, id: s.id.clone(), label: format!("Swarm {}", s.id.chars().skip(end).collect::<String>()), sub: or(&s.status, "done").into(), tone, live, swarm: None, act: None, by: String::new() }
+            Item { kind: Kind::Swarm, id: s.id.clone(), label: format!("Swarm {}", s.id.chars().skip(end).collect::<String>()), sub: or(&s.status, "done").into(), tone, live, on: None, act: None, by: String::new() }
         }));
         all.extend(self.runs().iter().map(|r| {
             let live = r.running();
@@ -1171,10 +1171,10 @@ impl Luma {
                 _ => Tone::Good,
             };
             let act = live.then(|| short(or(&r.current_action, "working…"), 26));
-            Item { kind: Kind::Run, id: r.id.clone(), label: short(r.title(), 20), sub: short(&model(or(&r.model, &r.provider)), 22), tone, live, swarm: Some(r.swarm_id.clone()), act, by: format!("{}/{}", r.provider, r.model) }
+            Item { kind: Kind::Run, id: r.id.clone(), label: short(r.title(), 20), sub: short(&model(or(&r.model, &r.provider)), 22), tone, live, on: Some((Kind::Swarm, r.swarm_id.clone())), act, by: format!("{}/{}", r.provider, r.model) }
         }));
         if self.runs().is_empty() {
-            all.extend(snapshot.accounts().iter().map(|a| Item { kind: Kind::Provider, id: format!("{}/{}", a.provider, a.profile), label: short(&format!("{}/{}", a.provider, a.profile), 20), sub: short(&model(or(&a.default_model, "standby")), 22), tone: Tone::Plain, live: false, swarm: None, act: None, by: a.provider.clone() }));
+            all.extend(snapshot.accounts().iter().map(|a| Item { kind: Kind::Provider, id: format!("{}/{}", a.provider, a.profile), label: short(&format!("{}/{}", a.provider, a.profile), 20), sub: short(&model(or(&a.default_model, "standby")), 22), tone: Tone::Plain, live: false, on: None, act: None, by: a.provider.clone() }));
         }
         all.extend(chats.iter().map(|c| {
             let state = state_of(c);
@@ -1183,7 +1183,7 @@ impl Luma {
                 "waiting" => (Tone::Wait, Some("needs your answer")),
                 _ => (Tone::Own, None),
             };
-            Item { kind: Kind::Chat, id: c.known.id.clone(), label: short(or(&c.known.title, "New chat"), 22), sub: short(&format!("{} · {state}", model(&c.known.model)), 24), tone, live: act.is_some(), swarm: None, act: act.map(Into::into), by: c.known.model.clone() }
+            Item { kind: Kind::Chat, id: c.known.id.clone(), label: short(or(&c.known.title, "New chat"), 22), sub: short(&format!("{} · {state}", model(&c.known.model)), 24), tone, live: act.is_some(), on: None, act: act.map(Into::into), by: c.known.model.clone() }
         }));
         all
     }
@@ -1200,7 +1200,7 @@ impl Luma {
             Kind::Provider => return self.go(Page::Providers, window, cx),
             Kind::Run => return self.side_agent(id, window, cx),
             Kind::Swarm if id.starts_with(squad::MARK) => return self.show_squad(Some(id.into()), window, cx),
-            Kind::Core | Kind::Swarm => {}
+            Kind::Core | Kind::Swarm | Kind::Found => {}
         }
         cx.notify();
     }

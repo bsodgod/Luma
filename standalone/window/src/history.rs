@@ -292,7 +292,7 @@ fn bare(text: &str) -> &str {
 
 /// The person's words, without what the window put around them.
 pub fn said(text: &str) -> String {
-    let text = bare(text);
+    let text = crate::code::without_screen(bare(text));
     shown(match text.split_once("\n\n<swarm>\n") {
         Some((about, rules)) if rules.trim_end().ends_with("</swarm>") => about,
         _ => text,

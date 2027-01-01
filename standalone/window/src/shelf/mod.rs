@@ -369,10 +369,15 @@ impl Luma {
                 self.parts.shelf.over = None;
                 self.parts.shelf.chats.retain(|own, _| self.chats.iter().any(|c| key(&c.known) == own));
                 let Some(key) = self.chat().map(|c| key(&c.known).to_string()) else { return };
-                self.shelf_ask(json!({ "op": "shelf_of", "chat": key }), cx, move |this, all, cx| this.shelf_has(key, all, cx));
+                self.shelf_of(key, cx);
             }
             _ => {}
         }
+    }
+
+    /// Asks for all that came with the answers of a chat, by the history's name of it.
+    pub fn shelf_of(&self, key: String, cx: &mut Context<Self>) {
+        self.shelf_ask(json!({ "op": "shelf_of", "chat": key }), cx, move |this, all, cx| this.shelf_has(key, all, cx));
     }
 
     /// What the history has of a chat.

@@ -194,9 +194,9 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.got(), [])
 
     def test_a_given_name_may_end_in_its_address(self):
-        self.ida.names[A] = "Player_Update_140001000", False
+        self.ida.names[A] = "Reader_Update_140001000", False
         self.ida.set_name(A, "Nonsense")
-        self.assertEqual(self.got(), [("name", A, "Player_Update_140001000", "Nonsense", False)])
+        self.assertEqual(self.got(), [("name", A, "Reader_Update_140001000", "Nonsense", False)])
 
     def test_the_persons_own_action_is_told_apart_even_at_once_after_a_script(self):
         self.ida.set_name(A, "ByScript")
@@ -226,22 +226,22 @@ class Tests(unittest.TestCase):
         self.assertEqual((self.ida.cmts, self.got()), ({(A, False): "c"}, []))
 
     def test_types_and_bytes_go_back(self):
-        self.ida.types[A] = "int __fastcall(CPlayer *)"
+        self.ida.types[A] = "int __fastcall(CReader *)"
         self.ida.set_type(A, "void __fastcall(int)")
         for at in (D, D + 1):
             self.ida.patch(at, 0xCC)
-        self.assertEqual([(kind, was, now) for kind, _, was, now, _ in self.got()], [("bytes", "9090", "cccc"), ("type", "int __fastcall f(CPlayer *)", "void __fastcall f(int)")])
+        self.assertEqual([(kind, was, now) for kind, _, was, now, _ in self.got()], [("bytes", "9090", "cccc"), ("type", "int __fastcall f(CReader *)", "void __fastcall f(int)")])
         self.assertEqual(self.said("read", [{"kind": "bytes", "ea": hex(D), "was": "cccccc"}, {"kind": "type", "ea": hex(A)}]), ["cccc90", "void __fastcall f(int)"])
         # A new name does not make it another type.
         self.ida.set_name(A, "Renamed")
-        self.assertEqual(self.put("type", A, "void __fastcall f(int)", "int __fastcall f(CPlayer *)"), [["done", "int __fastcall f(CPlayer *)"]])
+        self.assertEqual(self.put("type", A, "void __fastcall f(int)", "int __fastcall f(CReader *)"), [["done", "int __fastcall f(CReader *)"]])
         self.assertEqual(self.put("bytes", D, "cccc", "9090"), [["done", "9090"]])
         self.assertEqual((len(self.got()), bytes(self.ida.bytes) == self.ida.org), (3, True))
 
     def test_a_type_that_needs_one_that_is_gone_is_left_alone(self):
         self.ida.types[A] = "void __fastcall(int)"
         self.ida.local.clear()
-        self.assertEqual(self.put("type", A, "void __fastcall f(int)", "int __fastcall f(CPlayer *)"), [["no", "type"]])
+        self.assertEqual(self.put("type", A, "void __fastcall f(int)", "int __fastcall f(CReader *)"), [["no", "type"]])
         self.assertEqual(self.put("type", A + 16, "", "int __fastcall f(int)"), [["no", "function"]])
         self.assertEqual(self.ida.types, {A: "void __fastcall(int)"})
         self.assertEqual(self.put("type", A, "void __fastcall f(int)", ""), [["done", ""]])

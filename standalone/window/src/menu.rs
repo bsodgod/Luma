@@ -61,7 +61,7 @@ impl Rows {
         self
     }
 
-    fn line(mut self) -> Self {
+    pub fn line(mut self) -> Self {
         self.menu = self.menu.separator();
         self
     }
@@ -107,8 +107,8 @@ impl Luma {
                 Some(more) => more(this, rows).line(),
                 None => rows,
             },
+            Page::Settings if this.settings.on_share() => this.share_menu(this.settings_menu(rows)).line(),
             Page::Settings => this.settings_menu(rows).line(),
-            Page::Share => this.share_menu(this.settings_menu(rows)).line(),
             Page::Disassembler => this.disasm_menu(rows).line(),
         };
         let rows = rows.add("Refresh", |this, window, cx| this.refresh_asked(window, cx));

@@ -21,8 +21,8 @@ Luma is under the [MIT license](../../LICENSE). It grew out of a project by Ice 
   [A swarm in hand](#a-swarm-in-hand), [Chief](#chief), [Long list](#long-list), [Jobs](#jobs)
 - **Models and tools:** [Routes](#routes), [MCP servers](#mcp-servers), [Usage](#usage),
   [Refusals](#refusals)
-- **Taking programs apart:** [Disassembler](#disassembler), [Findings](#findings),
-  [IDA changes](#ida-changes), [Put into IDA](#put-into-ida), [Show in IDA](#show-in-ida)
+- **Taking programs apart:** [Disassembler](#disassembler), [Code](#code),
+  [Findings](#findings), [IDA changes](#ida-changes), [Put into IDA](#put-into-ida), [Show in IDA](#show-in-ida)
 - **Other ways in:** [From your phone](#from-your-phone),
   [Ask from any program](#ask-from-any-program),
   [Talking instead of typing](#talking-instead-of-typing),
@@ -159,8 +159,8 @@ out by itself until you press "Send it" or "Send them".
 - **Find in a chat:** Ctrl+F shows how often your words stand in this chat and jumps from one place
   to the next, also while the model writes. With nothing typed, the arrows go through your own
   messages. Unfolded steps, plans and words you quoted are not looked through.
-- **What you asked:** in a wide window the strokes at the right edge are your messages. Point at them
-  for the list, and click one to go there.
+- **Prompts**, at the top of a chat, lists the first line of everything you asked in it. Click one to
+  go back to its answer. In a wide window the strokes at the right edge open the same list.
 - **Up arrow** in an empty box brings back what you sent last. Up again goes further back, Down comes
   forward.
 - **Pictures:** paste one, drop it on the chat, or use the paper clip. Large ones are
@@ -177,8 +177,13 @@ out by itself until you press "Send it" or "Send them".
   is next to the chat's name. Click it to see all steps. The icons beside it say what they do when you
   point at them: **Pause** stops the model and keeps the list, and **Resume** goes on with it. **Stop**
   ends it and crosses off what is left. **Delete** takes the list away. Your phone has the same buttons.
-- **The ring** next to the access mode shows how full the chat is. A click offers two ways to make
-  room, see "When a chat gets full".
+- **Compact**, next to the access mode, makes room in the chat. The ring in it shows how full the
+  chat is. See "When a chat gets full".
+- **Fork** (the branch in the head of an answer) goes on from there in a new chat, which has all that
+  was said up to that answer. The first chat stays as it is. At one of your own messages, "Fork" puts
+  its words into the new chat's box, so that you can ask it in another way. A fork keeps the model and
+  the access mode. It works once the answer has ended, and it does not copy files: both chats work in
+  the same folder. Ctrl+K, "Fork this chat", takes all of it along.
 - **Go back:** point at one of your messages and press Edit. The chat is then as it was before that
   message, and "Return" undoes that until you send something. What you wrote since stays in the box.
   Files stay as they are, unless you press "Put 3 files back too" there. The number is that of the
@@ -201,8 +206,18 @@ out by itself until you press "Send it" or "Send them".
   plan's sign-in fails. Such a model says "(API key)". To rule that out, turn the key off, see
   "Plans and API keys".
 
-A chat that finished, failed or asks something while you were elsewhere is bold in the list, with a
-green, red or yellow dot. Windows tells you too, without saying what the chat is about beyond its
+Each chat in the list has a light, and the open one has it beside its name too:
+
+| Light | What it says |
+| --- | --- |
+| Turning wheel | The model works, in the color of who made it |
+| Yellow dot | It needs your answer |
+| Green dot | Finished, and you have not looked yet |
+| Green ring | Finished |
+| Red dot or ring | The last answer failed |
+| Gray ring | Stopped, or nothing ran there since Luma started |
+
+A chat that finished, failed or asks something while you were elsewhere is bold too. Windows tells you too, without saying what the chat is about beyond its
 name. The computer does not go to sleep while a model works, or while something waits to go on by
 itself within a day. Both can be changed on the Settings page. Phone access keeps it awake too, also
 with that switched off.
@@ -218,16 +233,18 @@ and save it again. If earlier messages cannot be read for another reason, the ch
 
 ## When a chat gets full
 
-The model reads the whole chat each time, so a full one gets slow and forgetful. The ring next to the
-access mode makes room. You still see everything on screen either way.
+The model reads the whole chat each time, so a full one gets slow and forgetful. "Compact" next to
+the access mode makes room. You still see everything on screen either way.
 
 - **Clear out old tool output** asks no model and takes a moment. What tools gave back, long blocks of
   code, older thinking, and long texts between tags leave the model's view, except the newest. Such a
   text can be a skill you asked for, or rules you pasted: say those again if they still count. Your
   other words stay, and the model can look up most of what went.
-- **Shorten to a summary** lets the model sum up the beginning. You can say what has to stay in it,
-  such as all addresses and names. That is a wish and no promise, so ask for an address before you rely
-  on it. The summary is kept in the project's Vault too.
+- **Compact now** lets the model sum up the beginning. So do `/compact` in the message box and Ctrl+K,
+  "Compact this chat now". The newest part, about 15,000 words, always stays as it is, so a short chat
+  cannot be compacted. If the model is paid by use, Luma says so first.
+- **Compact, but keep…** is the same, and you say what has to stay in it, such
+  as all addresses and names. That is a wish and no promise, so ask for an address before you rely on it. The summary is kept in the project's Vault too.
 
 After either, the next answer reads the chat anew. That uses more of your plan once, or costs more
 once with an API key. To undo it, go back to a message before it. If you delete a chat for good, what
@@ -298,7 +315,7 @@ Some things are only asked about, or only work in Full access:
 
 | | Read only | Ask | Full access |
 |---|---|---|---|
-| Functions of a program (`game.exe:main`) with IDA, Ghidra or Binary Ninja | no | asks once for each file | yes |
+| Functions of a program (`demo.exe:main`) with IDA, Ghidra or Binary Ninja | no | asks once for each file | yes |
 | Files on another computer (`\\nas\share`) | no | asks once for each computer | yes |
 | Language servers | no | asks each time, never after a change by itself | yes |
 | Debugger | no | no | yes |
@@ -621,7 +638,7 @@ go from one thing to the next. "Remove from shelf" never deletes your file.
 
 What is on the shelf stays for 30 days, or until you forget its message. What has a star stays for
 good. Pictures without a star may take 1 GB: once a day the oldest go. A picture over 20 MB is
-listed by its name only. On the phone, charts are tables, and files are only named.
+listed by its name only. The phone shows pictures and tables under the answer too; tap one to see it in full. There, charts are tables, and files are only named.
 
 ## Helpers and long commands
 
@@ -725,6 +742,24 @@ The page **Vault** has three tabs:
 
 "Vault settings" has "Import notes": it copies the Markdown files of a folder, such as an Obsidian
 vault, into the Vault. The originals stay as they are.
+
+## Instructions
+
+**Settings, Instructions** is what some call a system prompt: words that models get with every
+message, so that you need not say them again, such as "Answer in German" or "Keep it short".
+
+- **For every model** is one text for all. The small buttons under it put in common lines, and take
+  them out again.
+- **For some models** is extra text that you write once and give to as many models as you like:
+  "Choose models" lists them by account, and "All" ticks a whole account. A model counts as the same
+  one on all your accounts, and can have several texts. Where they differ from the text for every
+  model, they count more. "Instructions…" in the list of models in a chat leads there too.
+- A change counts from your next message, also in open chats and after you switch the model.
+- Helpers and the agents of swarms get them too, unless you switch that off there. Luma's own small
+  helpers, such as the one that checks a plugin, never do.
+- They cannot loosen what a model may do: Luma still asks you, and still keeps your keys closed.
+
+Each message carries them, so a long text uses more of your plan. Do not put passwords in.
 
 ## Notes
 
@@ -1540,6 +1575,9 @@ something down. The Refusals page shows them, with how often each model does it.
   service says why it stopped an answer, that is the kind you see: Cyber, Cryptanalysis, Biology, AI
   development, Hidden reasoning or Other harm, as Anthropic tells them apart. Else Luma looks for the
   words of security work in the request.
+- **Artex:** what a plan's model refuses in a test of Luma's own Artex is here too, once for each test
+  and model. Luma keeps the name of the test and the answer, not the rest of what Artex asked. It does
+  not count in how often a model refuses. With an API key, Luma does not see the answers.
 - **Your verdict:** say under the answer or on the page whether it was wrongly or rightly refused,
   or no refusal at all, and why. "Not a refusal" also lets that part of a swarm, or those items of a
   long list, be done again when you ask for it. What a maker's service stopped stays stopped. On the
@@ -1560,7 +1598,10 @@ what was refused.
 
 ## Disassembler
 
-The page lists the programs and databases in the open folder, and says which program takes them
+**Reversing** in the sidebar has four tabs: Code, Disassembler, Findings and IDA changes. It opens
+the one you had last.
+
+Disassembler lists the programs and databases in the open folder, and says which program takes them
 apart: IDA, Ghidra or Binary Ninja. "+ Reverse with OMP" opens the form for an agent, filled in for
 the file in the field, or without a task if the field is empty. "Launch agent" starts it, and it
 works in the background on the Swarm page. What it may do is picked in that form. With "Only read"
@@ -1573,6 +1614,43 @@ IDA needs its Python package: `pip install ida-domain` in PowerShell, with Pytho
 
 A whole drive, your own user folder or one around it, and a folder on another computer are only
 searched when you click, unless the folder has its own Vault.
+
+## Code
+
+**Reversing > Code** is for reading a program yourself. Pick an IDA database or a program, and Luma
+shows its functions, their pseudocode or assembly, and what uses them. Your own IDA does the work in
+the background, without its window. It needs IDA Pro 9.0 or newer and the Python that IDA is set to
+use, but no Python package. Without IDA's decompiler you get the assembly.
+
+- **Finding:** type parts of a name, in any order, or an address such as `0x140001230` or an offset
+  such as `+0x1230`. Enter opens the first match. Functions of 16 bytes or less are hidden until you
+  click "Show them", for most only jump to another one.
+- **Reading:** click a name to go there. The name of something that is no function shows its uses.
+  Notes and variables at the top are folded; click to see them.
+- **Uses:** all places that use a function, by the function they are in, with a filter. A click opens
+  the first of them, the arrow shows each.
+- **Keys**, once you have clicked into the code: X shows the uses of what the pointer is on, Esc goes
+  back, Alt+Right forward, G goes to the search field, A changes between pseudocode and assembly, Q
+  opens the questions. A right click offers names and addresses to copy.
+
+**Ask** opens a column for questions about what is on screen. The model you pick at its foot gets the
+code with your question, who uses it, what it uses and the types of its variables; go to another
+function and ask on, and it gets that one too. It can also read other functions of this program, look
+up uses and search names, at most 15 times for a question, but it has no other tool: no files, no
+web, no servers, and it changes nothing. Names and addresses in its answers can be clicked. "Go on in Chats" makes it a chat like any
+other, "Start over" and closing the program end it. What you ask about goes to the service of that
+model, as in every chat, so think of that with a program that you may not pass on.
+
+It only reads. Names, comments and types are changed in IDA, and "Open in IDA" opens the file there.
+A database shows what was saved in it last, so save in IDA first, then close it here and read it
+again. What IDA unpacks lies in a folder of Luma's own and goes when you close the program. That
+takes about as much room on the disk as the database itself, and another time as much if it lies on
+another drive. A program without a database is copied and taken apart once; the result is kept for
+14 days after you last read it.
+
+IDA can now and then open a database wrongly: calls then show the names of other functions. Luma
+compares the calls of an x86 program with its bytes, and says so instead of showing it. Open the
+file again then.
 
 ## Findings
 
@@ -1588,13 +1666,13 @@ changes nothing but the book.
 - **Your word stands.** What you decided, put right or kept from an answer is never written over by
   a model. If you change the text or the address of a finding that a model checked, it is a guess
   again.
-- **Places.** An address is kept as its distance from the image base, such as `game.exe+0x1A2B30`,
+- **Places.** An address is kept as its distance from the image base, such as `demo.exe+0x1A2B30`,
   together with the build it was seen in. An address without its image base is kept too, but models
   are not given it. Findings about an older build are grey, and their addresses are never moved to a
   newer one. "Show in IDA" goes to the place, see there.
 - **The checksum of the build** is what tells two builds apart for sure. If a model saves a finding
   without it, Luma adds that of the program which the chat works on in IDA, and tells the model. It
-  needs the plugin at "IDA" on the page Doors. If it could be more than one program, nothing is added.
+  needs the plugin at "IDA" under Settings, Doors. If it could be more than one program, nothing is added.
 - **Keep as a finding...** in the menu of an answer fills in the form for you. **+ New finding**
   opens an empty one. If you click beside the form by mistake, what you typed is still there when
   you open it again, until you close Luma, which asks first.
@@ -1638,8 +1716,8 @@ a table (CSV). New changes show up after a few seconds.
 ### Take back in IDA
 
 With Luma's plugin in IDA (see "Put into IDA"), Luma also knows what stood there before. An open
-change shows it above what was set. If you have the plugin from an older Luma, press Update on the
-page Doors and start IDA again once.
+change shows it above what was set. If you have the plugin from an older Luma, press Update
+under Settings, Doors, and start IDA again once.
 
 **Take back…** is at the top of the page IDA changes, on an open change, and in the menu of a chat. At
 the top it takes all that the page shows, so filter first: one chat, one agent, the last hour. A list
@@ -1667,7 +1745,7 @@ What a long list or your findings brought can go into the database that is open 
 what was found out as comments. "Put into IDA…" is in the menu of a list, under a finding, and under
 Files on the page Findings. No model takes part.
 
-Luma needs a small plugin in IDA for this. Install it in the dialog or on the page Doors, then
+Luma needs a small plugin in IDA for this. Install it in the dialog or under Settings, Doors, then
 start IDA again once. It sets only what you ticked, runs nothing else, and never saves.
 
 - **You see each place first:** what it is called now, what it will be called, and why. What you
@@ -1693,8 +1771,8 @@ start IDA again once. It sets only what you ticked, runs nothing else, and never
 
 Addresses and names of functions are links in answers that are done and in the texts of findings.
 Findings, IDA changes and rows of long lists have a button "Show in IDA". A click brings your open
-IDA window to that place. For this, install the plugin at "IDA" on the page Doors, or press "Update"
-there if you have it already, and start IDA again once.
+IDA window to that place. For this, install the plugin at "IDA" under Settings, Doors, or press
+"Update" there if you have it already, and start IDA again once.
 
 - **Luma never starts IDA.** If the program is not open there, it says so. If IDA is busy, it says
   that and takes the request back, so that IDA does not jump later while you work.
@@ -1704,7 +1782,7 @@ there if you have it already, and start IDA again once.
   picked", and "Pick another" changes it.
 - **Another build:** if a chat is about another build, but a name in it is known in the open one
   too, Luma shows it there and says so.
-- **What is a link:** a name such as `sub_140001230`, or `game.exe+0x1A2B30` if Luma knows that
+- **What is a link:** a name such as `sub_140001230`, or `demo.exe+0x1A2B30` if Luma knows that
   program from IDA or a finding. A long number is one if it lies in a program that you had open in
   IDA. A short number also needs a finding or a change at that address, or a word like "function"
   before it. Other names are links if a finding has them with their place, or if a chat set them in
@@ -1717,6 +1795,74 @@ the message has to wait. The model gets the address, the function, the line and 
 code. A line above the box shows the place. With several IDA windows, the one you used last counts.
 If none is open, the message is not sent and Luma says why. From the phone it is the cursor in IDA
 on your PC; links are not on the phone yet.
+
+## Artex
+
+[Artex](https://github.com/BaaRai/ARTEX) is a free program whose AI agents look for weak spots in
+websites and servers. **More > Artex** sets it up, runs it, and shows its tests and findings.
+
+- **Set up Artex** takes a minute or two with a fast connection. It loads about 2.3 GB and takes
+  about 9 GB of your disk. If Windows has no Linux part (WSL) yet, Luma offers to add it: Windows
+  asks you for permission, and then the PC needs a restart.
+- **Model:** pick one of the plans you are signed in to, such as Claude or ChatGPT, or use an API
+  key from Anthropic, OpenAI, or another provider with an address that works like OpenAI's, such as
+  OpenRouter. A test can take many calls: it uses up the limits of your plan, or costs money on a
+  key. Set a limit at the provider of a key. On a plan, your sign-in stays in Luma's OMP. Artex only
+  gets the answers, and never goes over to a key. An Artex elsewhere needs a key.
+  Some models refuse security tests, even of your own things, and the test then says "Failed". Luma
+  says so above the tests, and on the page [Refusals](#refusals) if the model runs on a plan.
+- **After a refusal:** Artex would ask again by itself, and a provider can block your account for that.
+  So at the first refusal of a plan's
+  model, Luma cuts Artex off from that model and pauses tests that still run. The
+  refused test itself mostly says "Failed". The cutoff lasts, also after a restart of
+  Luma, until you pick a model or press "Allow it again". A refusal that Luma does not recognize, such
+  as an empty answer, cuts nothing off. With an API key Luma does not see the answers, so there is no
+  cutoff.
+- **May be tested:** add the addresses that are yours, or that you have written permission to test.
+  A test stays within the addresses you pick for it. `shop.example.com` does not allow `example.com`.
+- **Artex asks me first** is on at the start: before a risky step you answer on this page or under
+  "Needs you". Off, Artex says yes by itself. Either way it stays within your addresses.
+- **Live** shows the test that you pick on the left. **3D Network** has its planner, workers, findings
+  and your chat: click one to see its steps and its questions. **Feed** is the same as a list. Click a
+  step for all that it did and what came back.
+- **Tell Artex something** at the bottom of a test, such as what to leave alone. **Pause** halts the
+  test, and **Go on** resumes it. Artex has no way to end a test early.
+- **More**, next to Pause, adds a goal, gives the test an hour more or removes its time limit, which you
+  can set for a new test. A test that does not run can be archived or deleted there. An archived one is
+  packed small, and comes back from "Archived" under the list of tests.
+- **Always allow**, when Artex asks you about a simple command, makes a rule for all that begins the same.
+  It is only there when the question came from "A model decides the rest". A rule of yours that
+  asks, or a new address, is always asked about again. **Approvals** has all that a test asked, and who answered.
+- **Findings** has what the test found, the worst first, with its proof and report beside it. "Fix in a
+  chat" puts it into a new message. "Test again" has Artex check whether it is still there, and marks
+  it as fixed if not. "Dig deeper" sets one more worker on it. "Mark as" is your own verdict.
+  "All findings" under the list of tests has those of every test.
+- **Report** is what Artex writes from the findings. Save it as a file, or have all of it fixed in a
+  chat. Pictures and links in it stay plain text, for a tested site could have put them there.
+- **Map** draws what the test learned, tried and found, from left to right. Drag to move it, and click
+  a box for all of it.
+- **Files** has what the agents wrote down. Look at it as text, or save it.
+- **Target** has the goals of the test, which you can change, the sign-ins that the agents may use, and what they found there, such as addresses
+  and services. Use accounts made for testing, not your own.
+- **Traffic** lists the requests that the agents sent, and the answers. "Used as proof" shows those
+  that a finding rests on. Click one and then "Send again..." to send it once more, also changed, to the
+  same server. "Save..." writes the list as a HAR file, in which passwords and cookies may stand.
+- **Log** is what Artex notes about its own work, such as why a worker stopped.
+- **Settings > Artex** has the rest. The button "Settings" on the page goes there:
+  - *General:* the model, how many workers and tests run at once, the pace, and "May be tested".
+  - *Agents:* their instructions, limits, MCPs and skills. You can add agents of your own.
+  - *Rules:* what Artex always refuses, allows, or asks you about. The first rule that fits counts.
+  - *Traffic:* changes that Artex makes on the way to requests or answers, such as a header that each
+    request gets. They count for every test, and cannot send a request to another server. A new one is
+    off until you switch it on. Artex's own scripts for this are not in Luma.
+  - *Skills, MCPs, Tools:* what the agents can use. They are apart from those of your chats.
+  - *Notices:* Artex can write to you by email, Slack and others. What a test finds then leaves your PC.
+- **Stop Artex**, at the end of General, ends it, and so does closing Luma. Tests and findings are kept.
+- **Remove...** deletes it with all its tests, findings and its key, and gives the disk space back.
+
+Artex runs in a small Linux of its own that does not see your Windows drives, and its agents run in
+closed-off containers within that. Luma starts no test if that protection is missing. If you
+already run an Artex on a server, "I have one elsewhere" connects to it instead.
 
 ## From your phone
 
@@ -1839,7 +1985,7 @@ go on in Luma.
 
 You see the picture before it is sent, and you can take it out. The title and program of the window
 go along as a line that you can leave out too. Windows makes the picture: Luma does not click or
-type in other programs. Some programs and games only give a black picture, and Luma does not try to
+type in other programs. Some programs only give a black picture, and Luma does not try to
 get around that.
 
 Common password managers, and windows with words such as "Sign in", "Login" or "Password" in their
@@ -1882,8 +2028,8 @@ deleted there; the programs stay.
 
 ## Doors: starting chats from elsewhere
 
-Other programs on this PC can start chats in Luma. The page "Doors" lists what they started, and
-says which ways in are open. Nothing here opens a network port, and only programs of your own
+Other programs on this PC can start chats in Luma. "Doors" in Settings lists what they started,
+and says which ways in are open. Nothing here opens a network port, and only programs of your own
 Windows account get in.
 
 - **Files and folders:** adds "Ask Luma" to the right click menu in Explorer. In Windows 11 it is
@@ -1914,7 +2060,7 @@ If a model refuses, the request ends there. Luma does not reword it or give it t
 
 ## Old chats from other programs
 
-Under Share, "Look for chats..." lists the chats that Claude Code, Codex and DeepSeek Harness have
+In Settings, under "Share and about", "Look for chats..." lists the chats that Claude Code, Codex and DeepSeek Harness have
 on this PC. Tick the ones you want. Nothing is read before you look, and their files are never
 changed. You can stop at any time; what is here stays, and the rest can follow later.
 
@@ -1932,12 +2078,12 @@ changed. You can stop at any time; what is here stays, and the rest can follow l
   go on with it there, and models that may use old chats find it in that folder.
 - Models do not get old chats by themselves, and Usage does not count them. "Models may use them"
   and "Look for refusals in them too" are off until you turn them on.
-- "Delete all..." under Share takes all of them out of Luma again. "Forget all" in the Vault does
+- "Delete all..." in Settings, under "Share and about", takes all of them out of Luma again. "Forget all" in the Vault does
   not touch them. Chats that Codex has archived are not listed.
 
 ## Share
 
-"Export JSON" on the page **Share** gives you a text for a friend, with your routes, settings, notes
+"Export JSON" in Settings, under **Share and about**, gives you a text for a friend, with your routes, settings, notes
 and MCP servers. Known forms of keys, emails and paths are blanked, and notes are cut at 4,000
 characters. What you wrote yourself goes along, also a password in the middle of a sentence, so look
 it over before you send it.
@@ -1946,13 +2092,13 @@ it over before you send it.
 switched off. If the file gives a setting a value that Luma does not know, switch off "Also change
 settings" to import the rest.
 
-Recipes and old chats are on this page too, see their sections.
+Recipes and old chats are there too, see their sections.
 
 ## Shortcuts
 
 | Keys | Does |
 |---|---|
-| Ctrl+1 to Ctrl+9, Ctrl+0 | Swarm, Vault, Providers, Routing, Disassembler, MCPs, Notes, Usage, Settings, Share |
+| Ctrl+1 to Ctrl+9, Ctrl+0 | Swarm, Vault, Providers, Routing, Disassembler, MCPs, Notes, Usage, Settings, "Share and about" in Settings |
 | Ctrl+N | New chat |
 | Ctrl+K | Find a page, an action, a chat, a document, or what was said in any chat |
 | Ctrl+F | Find in this chat |
@@ -2019,6 +2165,7 @@ you.
 | `.luma\update.json` | Whether Luma looks for newer versions, and what came of the last update |
 | `.luma\*.json`, the others | Goals and conditions, choices of single features, and what stands unsent in the small box, as plain text |
 | `.luma\goto.json`, `ida-windows` | The programs you had open in IDA, which one you picked when Luma asked, and which ones a chat is about. In the folder, small files for each IDA that runs |
+| `.luma\code` | What IDA needs while you read a program under Code: unpacked databases until you close them, and programs that were taken apart, for 14 days |
 | `.luma\ida` | What agents changed in IDA: their whole scripts and IDA's replies, as plain text |
 | `.luma\serve.mjs` | The small program that Claude Code and Codex start to reach Luma |
 | `.luma\crash.log` | What went wrong when Luma ended by itself. It can hold pieces of your text. It stays on this PC |
@@ -2087,7 +2234,7 @@ there is a newer Luma:
 
 ## Uninstall
 
-On the Doors page, switch off "Files and folders" and press "Remove" next to "IDA" and "Put names
+In Settings, under "Doors", switch off "Files and folders" and press "Remove" next to "IDA" and "Put names
 into IDA", if you used them. If you added Luma to Claude Code or Codex, run
 `claude mcp remove luma` or `codex mcp remove luma`.
 
@@ -2164,7 +2311,9 @@ The files in `src/`:
 | `chat/pictures.rs` | Pictures in messages |
 | `chat/quote.rs` | Quoting highlighted words and replying to them |
 | `chat/trail.rs`, `phone/page/trail.js` | Finding words in the chat on screen, the list of your messages, Up arrow |
-| `chat/fill.rs` | How full a chat is, clearing out and shortening |
+| `chat/fill.rs` | How full a chat is, clearing out and compacting |
+| `chat/fork.rs` | A new chat that begins with a part of another one |
+| `lights.rs` | The light of a chat: working, finished, failed or waiting |
 | `chat/mind.rs` | Effort, the model's task list, and how full a chat is |
 | `chat/list.rs` | Pause, Resume, Stop and Delete for the task list |
 | `chat/fast.rs` | Fast mode |
@@ -2204,6 +2353,7 @@ The files in `src/`:
 | `spent.rs`, `spent.mjs` | Which models are used up and until when, so that nobody runs into the same limit again |
 | `vaultkit.mjs` | For the Vault's tools: one writer at a time, links by a file's name, and hints for related documents |
 | `refusals.rs`, `refusals.mjs` | The Refusals page: finds what models turned down, counts it, writes the data set. Test it with `node --test src/refusals.test.mjs` |
+| `refused.mjs` | Part of every OMP that Luma starts: gives OMP the words of Muse Code's refusals, which it would lose. Test it with `node --test src/refused.test.mjs` |
 | `beside.rs` | The chat next to a page |
 | `chat/agent.rs` | The chat of an agent that a chat or a route started |
 | `swarm.rs`, `net.rs` | The Swarm page, and its network in space |
@@ -2222,7 +2372,9 @@ The files in `src/`:
 | `vault.rs`, `graph.rs` | The Vault page, and its link graph |
 | `providers.rs` | Accounts, sign-in and models |
 | `routing.rs` | Which model each kind of task goes to |
-| `disasm.rs` | The Disassembler page |
+| `disasm.rs` | Disassembler, a tab of the page Reversing |
+| `code/` | Code, another tab of it: `ida.py` runs in IDA without its window, `seat.rs` gives it a file of its own, `names.rs` searches the functions, `ask.rs` is the column for questions |
+| `artex/` | The Artex page: `own.rs` sets up and holds Luma's own Artex in a small Linux, `setup.sh` runs in there, `site.rs` talks to it, `live.rs` follows the test on screen, `found.rs` has its findings and report, `words.rs` draws their text, `trail.rs` has the map, traffic and log, `files.rs` what the agents wrote, `past.rs` what was asked before, `after.rs` the goals and the archive, `rewrite.rs` what is changed on its way, `target.rs` the sign-ins and what was found, `tune.rs` Settings > Artex with the forms of `paper.rs`, and `run.rs` the forms of a test. For plans, `plans.mjs` answers in an OMP what `door.py` is asked in that Linux |
 | `mcps.rs`, `mcps/tools.rs` | The MCP servers page, and which tools of a server only look |
 | `apikeys/` | Which API keys may be used: the list in Settings, and `wall.mjs`, which runs inside OMP and holds to it |
 | `cyber.rs` | Which models have cyber access, and the mark that says so |

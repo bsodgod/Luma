@@ -185,7 +185,7 @@ mod tests {
 
         /// A file as Python opens it: others may read and write, but not remove it.
         fn held(&self) -> File {
-            let state = json!({ "v": 1, "program": "game.exe", "database": "D:\\work\\game.exe.i64", "sum": "3f2a9c01b7de", "base": "0x140000000", "min": "0x140001000", "end": "0x140100000", "saved": 1234 });
+            let state = json!({ "v": 1, "program": "demo.exe", "database": "D:\\work\\demo.exe.i64", "sum": "3f2a9c01b7de", "base": "0x140000000", "min": "0x140001000", "end": "0x140100000", "saved": 1234 });
             std::fs::write(self.file("hand"), format!("{state}      ")).unwrap();
             File::options().write(true).share_mode(3).open(self.file("hand")).unwrap()
         }
@@ -218,7 +218,7 @@ mod tests {
     }
 
     fn to() -> Here {
-        Here { pid: PID, database: "D:\\work\\game.exe.i64".into(), sum: "3f2a9c01b7de".into(), base: 0x140000000, ..Default::default() }
+        Here { pid: PID, database: "D:\\work\\demo.exe.i64".into(), sum: "3f2a9c01b7de".into(), base: 0x140000000, ..Default::default() }
     }
 
     fn said(says: Vec<Value>) -> (Result<Vec<Value>, Not>, Value) {
@@ -233,7 +233,7 @@ mod tests {
     fn it_is_taken_and_answered() {
         let (got, asked) = said(vec![json!({ "n": "older", "places": [["no", ""]] }), json!({ "places": [["done", "A"]] })]);
         assert_eq!(got, Ok(vec![json!(["done", "A"])]));
-        assert_eq!([&asked["do"], &asked["sum"], &asked["base"], &asked["database"], &asked["first"]], [&json!("put"), &json!("3f2a9c01b7de"), &json!("0x140000000"), &json!("D:\\work\\game.exe.i64"), &json!(true)]);
+        assert_eq!([&asked["do"], &asked["sum"], &asked["base"], &asked["database"], &asked["first"]], [&json!("put"), &json!("3f2a9c01b7de"), &json!("0x140000000"), &json!("D:\\work\\demo.exe.i64"), &json!(true)]);
         let left = asked["until"].as_u64().unwrap() as i128 - SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as i128;
         assert!((-2000..=300).contains(&left), "{left}");
     }
@@ -295,7 +295,7 @@ mod tests {
         }
         let all = crate::goto::alive(&dir.0, &FILES, &[]);
         assert_eq!((all.len(), all[0].pid, all[0].saved, all[0].end), (1, PID, 1234, 0x140100000));
-        assert!(alike(&all[0], &Here { pid: 1, database: "d:/WORK/game.exe.idb".into(), ..to() }) && !alike(&all[0], &Here { base: 0, ..to() }));
+        assert!(alike(&all[0], &Here { pid: 1, database: "d:/WORK/demo.exe.idb".into(), ..to() }) && !alike(&all[0], &Here { base: 0, ..to() }));
         assert!(same(&all[0], &to()) && !same(&all[0], &Here { base: 0, ..to() }) && !same(&all[0], &Here { sum: String::new(), ..to() }));
         assert!(!dir.0.join("12.do").exists() && !dir.0.join("12.did").exists() && dir.0.join("14.json").exists());
         forget(&dir.0);

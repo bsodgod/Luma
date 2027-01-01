@@ -79,6 +79,8 @@ pub struct Told {
     pub crew: Vec<Value>,
     /// Which skills it went by, in words.
     pub skills: String,
+    /// Pictures, tables and charts that came with it.
+    pub made: Vec<Value>,
     /// What it used, in a line.
     pub used: String,
     pub notes: Vec<String>,

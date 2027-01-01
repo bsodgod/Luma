@@ -129,11 +129,11 @@ test("refusals are counted, and what was deleted is known to be missing", () => 
 });
 
 test("a folder has its name as it is written on disk", () => {
-  const home = mkdtempSync(join(tmpdir(), "luma-usage-")), folder = join(home, "MyGame");
+  const home = mkdtempSync(join(tmpdir(), "luma-usage-")), folder = join(home, "MyDemo");
   mkdirSync(folder);
   try {
     const { usage } = history([[NOW, folder.toLowerCase(), "a", "chat", "m", 1], [NOW, join(home, "gone"), "a", "chat", "m", 1]]);
-    assert.deepEqual(usage({ now: NOW }).groups.folder.list.map(f => basename(f.name)).sort(), ["MyGame", "gone"]);
+    assert.deepEqual(usage({ now: NOW }).groups.folder.list.map(f => basename(f.name)).sort(), ["MyDemo", "gone"]);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

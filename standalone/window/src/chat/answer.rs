@@ -35,6 +35,7 @@ impl Luma {
             .child(div().flex_1())
             .when(new + cached + out > 0, |d| d.child(small().text_size(px(11.)).child(format!("{} in, {} cached, {} out", count(new), count(cached), count(out)))))
             .when(!m.reply.is_empty() && !running, |d| d.child(Clipboard::new(("copy", i)).value(m.reply.clone()).tooltip("Copy reply")))
+            .children(self.fork_button(i, cx))
             .when(!running && features::ALL.iter().any(|f| f.answer_menu.is_some()), |d| {
                 let view = cx.entity();
                 let more = Button::new(("more", i)).ghost().xsmall().icon(IconName::Ellipsis).tooltip("More").accessibility_label("More for this answer");
@@ -109,6 +110,7 @@ impl Luma {
             .when(own, |d| d.children(self.changes_row(i, cx)).children(self.ran_row(i, cx)).children(self.ways_on(i, cx)));
         let free = own && self.chat().is_some_and(|c| !c.running() && !c.loading && !c.shortening && !self.in_swarm(c));
         let edit = free.then(|| div().flex_none().invisible().group_hover("asked", |d| d.visible()).child(Button::new(("edit", i)).ghost().small().label("Edit").tooltip("Go back to here and say something else").on_click(cx.listener(move |this, _, window, cx| this.edit_message(i, window, cx)))));
+        let fork = self.fork_asked(i, cx).map(|b| div().flex_none().invisible().group_hover("asked", |d| d.visible()).child(b));
         let (start, more) = first_part(&m.prompt, LENGTHY);
         let rest = rest_of(more).map(|rest| {
             let copy = button("copy-asked", "Copy all").ghost().on_click(cx.listener(move |this, _, window, cx| {
@@ -120,7 +122,7 @@ impl Luma {
         });
         let words = (!m.prompt.is_empty()).then(|| div().min_w_0().max_w(px(580.)).px_4().py_2().rounded(px(10.)).bg(rgb(HOVER)).child(self.own_words(i, &key, start)).children(rest));
         let pictures = (!m.pictures.is_empty()).then(|| row().flex_wrap().justify_end().gap_2().pb_1().children(thumbs(&m.pictures, 120.)));
-        let asked = col().group("asked").items_end().children(pictures).child(row().w_full().justify_end().gap_2().children(edit).children(words));
+        let asked = col().group("asked").items_end().children(pictures).child(row().w_full().justify_end().gap_2().children(fork).children(edit).children(words));
         // The one that was looked for.
         let found = self.found.as_ref().is_some_and(|(chat, at)| *at == i && *chat == self.current);
         row()

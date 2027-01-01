@@ -31,7 +31,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
-const ID: &str = "many";
+pub const ID: &str = "many";
 
 pub const FEATURE: Feature = Feature {
     id: ID,

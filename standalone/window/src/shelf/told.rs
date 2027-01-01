@@ -2,16 +2,19 @@
 
 use super::{Item, Kind, STEP_PHONE, copies};
 use crate::Luma;
-use crate::chat::mild;
+use crate::chat::{Chat, Message, mild};
+use crate::chat::pictures::packed;
 use crate::link::encode;
 use crate::look::{folder, maker};
 use crate::phone::Back;
 use gpui_kit::*;
 use serde_json::{Value, json};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-/// A larger picture goes to the phone as its small view.
+/// A larger picture is made smaller for the phone.
 const LARGEST: u64 = 2 << 20;
+/// Rows of a table right under an answer.
+const ROWS: usize = 6;
 const PICKS: [&str; 5] = ["", "pictures", "tables", "files", "starred"];
 
 /// One thing in a list. Its place on the PC stays there.
@@ -23,6 +26,17 @@ fn told(item: &Item) -> Value {
     })
 }
 
+/// The same under its answer. A long table shows its first rows there.
+fn under(item: &Item) -> Value {
+    let mut said = told(item);
+    if let Some(rows) = said["rows"].as_array_mut() {
+        rows.truncate(ROWS);
+    }
+    said["total"] = item.total.max(item.rows.len()).into();
+    said["hash"] = item.hash.as_str().into();
+    said
+}
+
 /// A picture as an address that a page can show by itself.
 fn data(path: &Path) -> Option<String> {
     let bytes = std::fs::read(path).ok()?;
@@ -30,10 +44,18 @@ fn data(path: &Path) -> Option<String> {
     Some(format!("data:{};base64,{}", kind.to_mime_type(), encode(&bytes)))
 }
 
-/// The copy of a picture, or its small view if it is too large or of a kind that a browser does not know.
+/// The copy of a picture. One that is too large, or of a kind that a browser does not know, is made to fit, and without
+/// that there is its small view.
 fn picture(hash: &str, small: bool) -> Option<String> {
-    let whole = copies::copy(hash).filter(|p| !small && std::fs::metadata(p).is_ok_and(|m| m.len() <= LARGEST));
-    whole.and_then(|p| data(&p)).or_else(|| data(&copies::small(hash)?))
+    let whole = copies::copy(hash).filter(|_| !small);
+    let fits = |p: &PathBuf| std::fs::metadata(p).is_ok_and(|m| m.len() <= LARGEST);
+    let as_it_is = whole.as_ref().filter(|p| fits(p)).and_then(|p| data(p));
+    as_it_is.or_else(|| smaller(whole.as_ref()?)).or_else(|| data(&copies::small(hash)?))
+}
+
+fn smaller(path: &Path) -> Option<String> {
+    let made = packed(image::ImageReader::open(path).ok()?.with_guessed_format().ok()?.decode().ok()?).ok()?;
+    Some(format!("data:{};base64,{}", made.format.mime_type(), encode(&made.bytes)))
 }
 
 impl Luma {
@@ -41,6 +63,11 @@ impl Luma {
     pub(super) fn shelf_told(&self, _: &str) -> Value {
         let l = &self.parts.shelf.listed;
         json!({ "total": l.total, "last": l.items.iter().map(|i| i.id).max() })
+    }
+
+    /// What is under an answer here, without the files: those are only named in its words.
+    pub fn shelf_made(&self, chat: &Chat, m: &Message) -> Vec<Value> {
+        self.shelf_items(chat, m).filter(|i| i.kind != Kind::File).map(|i| under(i)).collect()
     }
 
     pub(super) fn shelf_from_phone(&mut self, what: &str, with: &Value, back: Back, _: &mut Window, cx: &mut Context<Self>) {
@@ -61,6 +88,17 @@ impl Luma {
                     let item: Item = serde_json::from_value(found).ok()?;
                     if picked { Some(json!({ "data": picture(&item.hash, small).filter(|_| item.kind == Kind::Picture)? })) } else { Some(told(&item)) }
                 });
+            }
+            // One under an answer, which may have no number yet.
+            "made" => {
+                let (small, hash) = (with["small"] == true, with["hash"].as_str().unwrap_or_default().to_string());
+                let at = with["at"].as_u64().and_then(|at| usize::try_from(at).ok()).unwrap_or(usize::MAX);
+                let chat = self.chats.iter().find(|c| with["chat"] == c.known.id.as_str());
+                let there = chat.and_then(|c| Some(self.shelf_items(c, c.messages.get(at)?).any(|i| i.kind == Kind::Picture && i.hash == hash))).unwrap_or_default();
+                if !there {
+                    return back.no("This picture is not in the chat any more.");
+                }
+                cx.background_spawn(async move { back.give(picture(&hash, small).map(|data| json!({ "data": data })).ok_or_else(|| "The copy of this picture is gone.".into())) }).detach();
             }
             "star" => {
                 self.shelf_mark(id, with["on"] == true, cx);
@@ -83,7 +121,7 @@ impl Luma {
 
 #[cfg(test)]
 mod tests {
-    use super::{picture, told};
+    use super::{picture, smaller, told, under};
     use super::super::{Item, Kind};
 
     #[test]
@@ -97,6 +135,24 @@ mod tests {
         assert_eq!(told(&Item { name: format!("{home}\\a.md"), ..Default::default() })["name"], "~\\work\\a.md");
         let table = Item { columns: vec!["File".into()], rows: vec![vec![format!("{home}\\b.md")]], ..Default::default() };
         assert_eq!(told(&table)["rows"][0][0], "~\\work\\b.md");
+    }
+
+    #[test]
+    fn under_an_answer_are_the_first_rows() {
+        let table = Item { kind: Kind::Table, columns: vec!["N".into()], rows: (0..20).map(|n| vec![n.to_string()]).collect(), ..Default::default() };
+        let said = under(&table);
+        assert_eq!((said["rows"].as_array().unwrap().len(), said["total"].as_u64()), (6, Some(20)));
+        assert_eq!(under(&Item { kind: Kind::Picture, hash: "ab.png".into(), ..Default::default() })["hash"], "ab.png");
+    }
+
+    #[test]
+    fn a_picture_that_is_too_large_is_made_to_fit() {
+        let path = std::env::temp_dir().join(format!("luma-told-{}.bmp", std::process::id()));
+        image::RgbImage::new(3000, 1500).save(&path).unwrap();
+        let said = smaller(&path);
+        std::fs::remove_file(&path).unwrap();
+        let bytes = crate::link::decode(said.unwrap().split_once("base64,").unwrap().1).unwrap();
+        assert_eq!(image::load_from_memory(&bytes).unwrap().width(), 2000);
     }
 
     #[test]

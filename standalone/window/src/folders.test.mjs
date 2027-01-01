@@ -17,7 +17,7 @@ const kept = async (ask, cwd) => ({
   lists: (await ask({ op: "many_list", cwd })).length,
   found: (await ask({ op: "tool", cwd, name: "history_search", args: { query: "wombat" } })).match(/^\[[^\]]+\]/gm) ?? [],
 });
-const finding = (ask, cwd, chat) => ask({ op: "finding_save", cwd, chat, by: "b/two", kind: "function", name: "TakeDamage", claim: "Takes health away.", program: "game.exe", proof: "It writes to the health." });
+const finding = (ask, cwd, chat) => ask({ op: "finding_save", cwd, chat, by: "b/two", kind: "function", name: "TakeAmount", claim: "Takes credit away.", program: "demo.exe", proof: "It writes to the credit." });
 const list = (ask, cwd) => ask({ op: "many_new", cwd, title: "All of it", spec: { text: "Look" }, state: {}, items: [["a"], ["b"]] });
 /** Rows of all the other parts, as they write them: what this chat made, and one list and one old chat of the folder. */
 function rows(db, folder, project, chat) {
