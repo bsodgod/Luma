@@ -81,7 +81,7 @@ test("what can still be read of a damaged file is saved, and numbers are never g
       console.log(what, total, said(told)[0]);
       assert.ok(total >= least && total <= most, `${what}: ${total}`);
       const [text, ...more] = said(told);
-      assert.ok(more.length === 0 && text?.includes(words) && text.endsWith(`The damaged file is kept as ${aside(own)[0]}. Settings shows it under “OMP and Vault”.`), `${what}: ${text}`);
+      assert.ok(more.length === 0 && text?.includes(words) && text.endsWith(`The damaged file is kept as ${aside(own)[0]}. Settings shows it under “Storage”.`), `${what}: ${text}`);
       assert.match(told[0].wait, /your next message waits for it/);
       assert.ok(turn > TURNS && (await ask({ op: "begin", cwd: home, chat: "new", model: "a/one", prompt: "Once more", tokens: 0 })).turn > 10_000, `${what}: ${turn}`);
       if (least === TURNS && !what.startsWith("a page")) await findable(ask, home, what);

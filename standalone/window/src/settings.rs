@@ -1,6 +1,10 @@
-//! Settings, a part at a time.
+//! Settings: a page that leads to its parts, and one part at a time. Whoever comes new sees few words: what a setting
+//! does in one line, and the rest of it once "?" is pressed.
 
+mod home;
 mod told;
+
+pub use home::Part;
 
 use crate::{Answer, Luma, Page};
 use crate::dialog::{body, foot};
@@ -35,6 +39,8 @@ struct Item {
     key: &'static str,
     title: &'static str,
     about: &'static str,
+    /// What else there is to know, for whoever asks.
+    more: &'static str,
     /// Each as it is saved, and in words.
     all: &'static [(&'static str, &'static str)],
 }
@@ -43,72 +49,47 @@ struct Item {
 pub const EFFORTS: [(&str, &str); 3] = [("fast", "Fast"), ("balanced", "Balanced"), ("deep", "Deep")];
 
 /// Its answers are the `PERMISSIONS`.
-const MAY: Item = Item { key: "defaultPermissionMode", title: "What an agent may do at most", about: "Each agent from \"+ Run agent\" gets what you pick for it, up to this.", all: &[] };
-/// The others that the backend keeps.
+const MAY: Item = Item { key: "defaultPermissionMode", title: "Agents in the background", about: "The most they may do. Nobody is there to ask, so the rest is refused.", more: "This is about agents from \"+ Run agent\". Each gets what you pick for it, up to this.", all: &[] };
+/// The others that the backend keeps: two for all agents, then those of agents that run alone, and the last for swarms.
 const AGENTS: [Item; 6] = [
-    Item { key: "defaultConcurrency", title: "Agents at once", about: "How many of a swarm work at once, at about 400 MB each.", all: &[("2", "2"), ("4", "4"), ("6", "6"), ("8", "8"), ("12", "12"), ("16", "16"), ("24", "24"), ("fit", "As many as fit")] },
-    Item { key: "defaultTimeoutSeconds", title: "Longest time", about: "A \"+ Run agent\" run that takes longer is stopped. Swarms have no limit of time.", all: &[("180", "3 min"), ("600", "10 min"), ("1200", "20 min"), ("3600", "60 min")] },
-    Item { key: "defaultEffort", title: "Effort", about: "How hard an agent from \"+ Run agent\" thinks unless you say otherwise. Swarms use the effort of each route.", all: &EFFORTS },
-    Item { key: "strictMcpScoping", title: "Only the tools a route needs", about: "An agent from \"+ Run agent\" gets the Vault and the MCP servers of its route, which saves tokens. Agents of a swarm get all your servers.", all: &[] },
-    Item { key: "autoFallback", title: "Use the fallback", about: "When a model fails or is out of quota, the route's second model takes over. It never does when a model refuses, and one that is paid by use never takes over from a plan.", all: &[] },
-    Item { key: "logUsage", title: "Keep a usage log", about: "Writes what agents used to a file on this computer, for the Usage page.", all: &[] },
+    Item { key: "autoFallback", title: "Use the second model", about: "If a model fails or is used up, the route's second one takes over.", more: "It never does when a model refuses. One that is paid by use never takes over from a plan.", all: &[] },
+    Item { key: "logUsage", title: "Keep a usage log", about: "For the Usage page. It stays on this PC.", more: "", all: &[] },
+    Item { key: "defaultEffort", title: "Effort", about: "How hard they think.", more: "You can choose another one for each agent. Swarms use the effort of each route.", all: &EFFORTS },
+    Item { key: "defaultTimeoutSeconds", title: "Time limit", about: "An agent that takes longer is stopped.", more: "Swarms have no time limit.", all: &[("180", "3 min"), ("600", "10 min"), ("1200", "20 min"), ("3600", "60 min")] },
+    Item { key: "strictMcpScoping", title: "Only the tools they need", about: "Saves tokens.", more: "An agent gets the Vault and the MCP servers of its route. Agents of a swarm get all your servers.", all: &[] },
+    Item { key: "defaultConcurrency", title: "Agents at once", about: "Each takes about 400 MB of memory.", more: "How many of a swarm work at the same time.", all: &[("2", "2"), ("4", "4"), ("6", "6"), ("8", "8"), ("12", "12"), ("16", "16"), ("24", "24"), ("fit", "As many as fit")] },
 ];
+/// How many of them are for all agents, and how many after those for agents that run alone.
+const EVERY: usize = 2;
+const ALONE: usize = 3;
+const MANY: &str = "defaultConcurrency";
 /// These two the window keeps itself.
-const NOTICES: Item = Item { key: "notices", title: "Notices", about: "Windows tells you about chats that are not on screen.", all: &[("off", "Off"), ("asks", "When it needs me"), ("all", "All")] };
-const AWAKE: Item = Item { key: "awake", title: "Stay awake", about: "The computer does not go to sleep while a model works, or while something waits to go on by itself within a day. The screen still may. Phone access keeps it awake too, also with this off.", all: &[] };
+const NOTICES: Item = Item { key: "notices", title: "Notifications", about: "From chats that are not on screen.", more: "", all: &[("off", "Off"), ("asks", "When it needs me"), ("all", "All")] };
+const AWAKE: Item = Item { key: "awake", title: "Keep the PC awake", about: "While a model works. The screen may still turn off.", more: "Also while something waits to go on by itself within a day. Phone access keeps the PC awake too, even with this off.", all: &[] };
 
 /// What the backend calls it, what the page calls it, and what that means.
 type May = (&'static str, &'static str, &'static str);
 /// The backend's permission modes, the strictest last, and what each lets a background agent do. Nobody can be asked
 /// there, so whatever would need a yes is refused.
 const PERMISSIONS: [May; 3] = [
-    ("bypassPermissions", "Everything", "It reads, changes files and runs any command without asking."),
-    ("acceptEdits", "Read and change files", "It runs no commands. The tools of its MCP servers work without asking."),
-    ("default", "Only read", "Changing files and running commands is refused."),
+    ("bypassPermissions", "Everything", "Read, change files and run any command."),
+    ("acceptEdits", "Read and change files", "No commands. Tools of MCP servers work too."),
+    ("default", "Only read", "No changes and no commands."),
 ];
-
-/// The page shows one of these at a time.
-#[derive(Clone, Copy, Default, PartialEq)]
-pub enum Part {
-    #[default]
-    Agents,
-    Instruct,
-    Computer,
-    Artex,
-    Talking,
-    Notices,
-    Keys,
-    Phone,
-    Doors,
-    Shortcuts,
-    Kept,
-    Share,
-}
 
 /// What stands for that part where a feature's page is asked for.
 pub const DOORS: Page = Page::More("doors");
 
-const PARTS: [(Part, &str); 12] = [
-    (Part::Agents, "Agents"),
-    (Part::Instruct, "Instructions"),
-    (Part::Computer, "Computer"),
-    (Part::Artex, "Artex"),
-    (Part::Talking, "Talking"),
-    (Part::Notices, "Notices and power"),
-    (Part::Keys, "API keys"),
-    (Part::Phone, "Phone"),
-    (Part::Doors, "Doors"),
-    (Part::Shortcuts, "Shortcuts"),
-    (Part::Kept, "OMP and Vault"),
-    (Part::Share, "Share and about"),
-];
-
 /// What this page remembers.
 pub struct Settings {
-    part: Part,
+    /// The part on screen. Without one it is the page that leads to them.
+    part: Option<Part>,
+    /// What is looked for there.
+    find: Entity<InputState>,
     /// What was clicked and the state does not show yet.
     clicked: HashMap<&'static str, Value>,
     import: Option<(Entity<InputState>, Subscription)>,
+    _typing: Subscription,
 }
 
 impl Defaults {
@@ -119,21 +100,23 @@ impl Defaults {
 }
 
 impl Settings {
-    pub fn new(_window: &mut Window, _cx: &mut Context<Luma>) -> Self {
-        Self { part: Part::default(), clicked: HashMap::new(), import: None }
+    pub fn new(window: &mut Window, cx: &mut Context<Luma>) -> Self {
+        let find = cx.new(|cx| InputState::new(window, cx).placeholder("Search settings"));
+        let _typing = cx.subscribe_in(&find, window, |this, _, event: &InputEvent, window, cx| match event {
+            InputEvent::PressEnter { .. } => this.open_found(window, cx),
+            InputEvent::Change => cx.notify(),
+            _ => {}
+        });
+        Self { part: None, find, clicked: HashMap::new(), import: None, _typing }
     }
 
-    /// Turns to the API keys.
-    pub fn show_keys(&mut self) {
-        self.part = Part::Keys;
+    /// Back to the page that leads to the parts.
+    pub fn home(&mut self) {
+        self.part = None;
     }
 
     pub fn on(&self, part: Part) -> bool {
-        self.part == part
-    }
-
-    pub fn on_share(&self) -> bool {
-        self.part == Part::Share
+        self.part == Some(part)
     }
 
     /// Closes the dialog of this page.
@@ -152,7 +135,7 @@ pub(crate) fn told(key: &str, value: &Value) -> Option<(&'static str, Option<Str
     Some((item.title, named.or_else(|| match value {
         Value::Bool(on) if all.is_empty() => Some(if *on { "on" } else { "off" }.into()),
         Value::Number(_) if key == "defaultTimeoutSeconds" => Some(word + " s"),
-        Value::Number(_) if key == "defaultConcurrency" => Some(word),
+        Value::Number(_) if key == MANY => Some(word),
         _ => None,
     })))
 }
@@ -162,35 +145,65 @@ fn answered(word: &str) -> Value {
     word.parse::<u64>().map_or_else(|_| word.into(), Into::into)
 }
 
-/// The list of parts, and what lies between it and the part.
-const LIST: f32 = 170.;
-const BETWEEN: f32 = 36.;
-
-/// The list of parts does not fit beside the part, so it stands above.
-fn narrow() -> bool {
-    Room::now().page < 700.
-}
-
 /// How wide a part is.
 pub fn wide() -> f32 {
-    let page = Room::now().page - 44.;
-    if narrow() { page } else { page - LIST - BETWEEN }
-}
-
-/// The head of a part. Under the list its name is in sight already.
-pub fn opening(title: &'static str, about: &'static str) -> Div {
-    if narrow() { say(about).pb(px(12.)) } else { heading(title, about, div()).pt_0() }
-}
-
-/// The same with a button at its right.
-pub fn opening_with(title: &'static str, about: &'static str, control: impl IntoElement) -> Div {
-    if narrow() { labeled(say(about), control).pb(px(12.)) } else { heading(title, about, control).pt_0() }
+    Room::now().page - 44.
 }
 
 /// A line of the page: a setting under a rule.
 pub fn entry_line(title: &'static str, about: impl Into<SharedString>, control: impl IntoElement) -> Div {
-    let words = col().gap(px(2.)).child(div().font_weight(FontWeight::MEDIUM).child(title)).child(say(about));
-    labeled(words, control).gap_x_6().py(px(14.)).border_t_1().border_color(rgb(LINE))
+    entry_more(title, about, "", control)
+}
+
+/// The same with more to know than its one line says. That comes up once the "?" after its name is pressed.
+pub fn entry_more(title: &'static str, about: impl Into<SharedString>, more: impl Into<SharedString>, control: impl IntoElement) -> Div {
+    labeled(col().child(Words { title, about: about.into(), more: more.into() }), control).gap_x_6().py(px(14.)).border_t_1().border_color(rgb(LINE))
+}
+
+/// What a setting is called and does.
+#[derive(IntoElement)]
+struct Words {
+    title: &'static str,
+    about: SharedString,
+    more: SharedString,
+}
+
+impl RenderOnce for Words {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let title = div().font_weight(FontWeight::MEDIUM).child(self.title);
+        if self.more.is_empty() {
+            return col().gap(px(2.)).child(title).children((!self.about.is_empty()).then(|| say(self.about)));
+        }
+        let open = window.use_keyed_state(ElementId::from(SharedString::from(format!("more-{}", self.title))), cx, |_, _| false);
+        let on = *open.read(cx);
+        let ask = keyed(div().id(SharedString::from(format!("why-{}", self.title))))
+            .test_support()
+            .aria_label(format!("More about {}", self.title))
+            .flex_none()
+            .size(px(16.))
+            .rounded_full()
+            .border_1()
+            .border_color(rgb(if on { DIM } else { EDGE }))
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_size(px(10.5))
+            .text_color(rgb(if on { TEXT } else { DIM }))
+            .cursor_pointer()
+            .hover(|d| d.text_color(rgb(TEXT)).border_color(rgb(DIM)))
+            .child("?")
+            .on_click(move |_, _, cx| open.update(cx, |open, cx| {
+                *open = !*open;
+                cx.notify();
+            }));
+        let more = on.then(|| div().pt(px(4.)).text_size(px(12.5)).text_color(rgb(SOFT)).child(self.more));
+        col().gap(px(2.)).child(row().gap(px(7.)).child(title).child(ask)).children((!self.about.is_empty()).then(|| say(self.about))).children(more)
+    }
+}
+
+/// A few lines that belong together, under a name. The first of a part has no room above it.
+pub fn group(name: &'static str, about: &'static str) -> Div {
+    heading(name, about, div()).pb(px(8.))
 }
 
 /// The mark in front of one of a few answers.
@@ -231,14 +244,14 @@ impl Luma {
     }
 
     /// The buttons at the right of the page's title.
-    pub fn settings_actions(&self, _cx: &mut Context<Self>) -> Option<AnyElement> {
-        None
+    pub fn settings_actions(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        self.settings.on(Part::Keys).then(|| self.apikeys_again(cx))
     }
 
     /// A setting as the person last chose it.
     fn chosen(&self, key: &str) -> Value {
         // The backend takes no more than 8, so the window keeps the rest itself.
-        if let Some(many) = self.parts.swarmwatch.many().filter(|_| key == AGENTS[0].key) {
+        if let Some(many) = self.parts.swarmwatch.many().filter(|_| key == MANY) {
             return many;
         }
         self.settings.clicked.get(key).cloned().unwrap_or_else(|| self.state.snapshot.settings.now(key))
@@ -281,7 +294,7 @@ impl Luma {
 
     /// Has the backend save a setting. `then` hears how it went.
     fn put_default(&mut self, key: &'static str, value: Value, window: &mut Window, cx: &mut Context<Self>, then: impl FnOnce(&mut Self, Result<Answer, String>, &mut Window, &mut Context<Self>) + 'static) {
-        if key == AGENTS[0].key {
+        if key == MANY {
             match self.parts.swarmwatch.keep_many(&value) {
                 Ok(false) => {}
                 all => {
@@ -303,81 +316,82 @@ impl Luma {
 
     /// Opens the page at this part.
     pub fn open_settings(&mut self, part: Part, window: &mut Window, cx: &mut Context<Self>) {
-        self.settings.part = part;
         self.keys.stop_recording();
         self.go(Page::Settings, window, cx);
+        self.settings.part = Some(part);
+        self.settings.find.update(cx, |find, cx| find.set_value("", window, cx));
+        self.part_opened(window, cx);
+        cx.notify();
     }
 
     /// What the part on screen shows is read anew.
     pub fn part_opened(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.settings.part {
-            Part::Keys => self.apikeys_opened(window, cx),
-            Part::Talking => self.speech_opened(cx),
-            Part::Doors => self.parts.doors.look(),
-            Part::Artex => self.artex_tune(window, cx),
+            Some(Part::Keys) => self.apikeys_opened(window, cx),
+            Some(Part::Voice) => self.speech_opened(cx),
+            Some(Part::Doors) => self.parts.doors.look(),
+            Some(Part::Artex) => self.artex_tune(window, cx),
             _ => {}
         }
     }
 
     pub fn settings_page(&self, cx: &mut Context<Self>) -> AnyElement {
-        let (room, now) = (Room::now(), self.settings.part);
+        let Some(now) = self.settings.part else { return self.settings_home(cx) };
         let page = match now {
-            Part::Agents if !self.loaded => empty(self.waiting("Loading Luma…")),
+            Part::Permissions | Part::Agents | Part::About if !self.loaded => empty(self.waiting("Loading Luma…")),
+            Part::General => self.general_part(cx),
+            Part::Permissions => self.permissions_part(cx),
             Part::Agents => self.agents_part(cx),
             // All of it is the feature's own.
             Part::Instruct | Part::Computer | Part::Artex => col(),
-            Part::Talking => self.voice_part(cx),
-            Part::Notices => self.notices_part(cx),
+            Part::Voice => self.voice_part(cx),
             Part::Keys => self.apikeys_part(cx),
-            Part::Phone => col().child(opening("Phone", "Read your chats, write, and answer questions while you are away.")).child(self.phone_part(cx)),
+            Part::Phone => self.phone_part(cx),
             Part::Shortcuts => self.shortcuts_part(cx),
-            Part::Kept if !self.loaded => empty(self.waiting("Loading Luma…")),
-            Part::Kept => self.kept_part(cx),
-            Part::Doors => col().child(opening("Doors", "Start chats from other programs on this PC.")).child(self.doors_page(cx)),
-            Part::Share => col().child(opening("Share and about", "Hand your setup to a friend, take one in, or bring in old chats.")).child(self.share_page(cx)),
+            Part::About => self.about_part(cx),
+            Part::Storage => self.storage_part(cx),
+            Part::Doors => self.doors_page(cx),
+            Part::Share => self.share_page(cx),
         };
-        let name = PARTS.iter().find(|p| p.0 == now).map_or("", |p| p.1);
-        let more: Vec<_> = ALL.iter().filter_map(|f| f.settings.filter(|s| s.0 == name)).filter_map(|(_, draw)| draw(self, cx)).collect();
-        let page = page.children(more);
-        let open = |to: Part| {
-            cx.listener(move |this: &mut Self, _: &ClickEvent, window, cx| {
-                this.settings.part = to;
-                this.part_opened(window, cx);
-                this.keys.stop_recording();
-                cx.notify();
-            })
-        };
-        // Something that came in by a door asks the person.
-        let doors = self.badge(DOORS).1;
-        let live = |to: Part| doors.filter(|_| to == Part::Doors);
+        let more: Vec<_> = ALL.iter().flat_map(|f| f.settings).filter(|s| s.0 == now).filter_map(|(_, draw)| draw(self, cx)).collect();
         // Each part has its own place to scroll, so a new one starts at its top. A line under the pointer is a little wider than its text.
-        let at = PARTS.iter().position(|p| p.0 == now).unwrap_or_default();
-        let page = div().id(("settings", at)).flex_1().min_w_0().min_h_0().overflow_y_scroll().mx(px(-10.)).px(px(10.)).pb(px(40.)).child(page.w_full().max_w(px(760.)));
-        if narrow() {
-            let parts = PARTS.map(|(to, name)| keyed(part(SharedString::from(format!("settings-{name}")), if to == Part::Notices { "Notices" } else { name }, to == now)).on_click(open(to)));
-            let edge = px(if room.tight() { 10. } else { 22. });
-            return col().size_full().px(edge).child(row().flex_none().pt(px(10.)).pb(px(16.)).child(segment().flex_wrap().flex_shrink(1.).children(parts))).child(page).into_any_element();
-        }
-        let parts = PARTS.map(|(to, name)| keyed(entry(SharedString::from(format!("settings-{name}")), to == now)).aria_label(name).text_color(rgb(if to == now { TEXT } else { SOFT })).when(to == now, |d| d.font_weight(FontWeight::MEDIUM)).child(row().gap_2().child(name).children(live(to).map(dot))).on_click(open(to)));
-        div().flex().size_full().px(px(22.)).pt(px(18.)).gap(px(BETWEEN)).child(col().flex_none().w(px(LIST)).gap(px(2.)).children(parts)).child(page).into_any_element()
+        let edge = px(if Room::now().tight() { 10. } else { 22. });
+        let page = page.children(more).w_full().max_w(px(760.));
+        div().id(("settings", now as usize)).size_full().overflow_y_scroll().px(edge).pt(px(6.)).pb(px(40.)).child(page).into_any_element()
+    }
+
+    fn item_lines(&self, items: &[Item], cx: &mut Context<Self>) -> Vec<Div> {
+        let lines = items.iter().enumerate().map(|(i, item)| {
+            let control = if item.all.is_empty() { self.toggle(item.key, cx).into_any_element() } else { self.choice(item, cx).into_any_element() };
+            entry_more(item.title, item.about, item.more, control).when(i == 0, |d| d.border_t_0())
+        });
+        lines.collect()
     }
 
     fn agents_part(&self, cx: &mut Context<Self>) -> Div {
+        let (every, rest) = AGENTS.split_at(EVERY);
+        let (alone, swarms) = rest.split_at(ALONE);
+        col()
+            .children(self.item_lines(every, cx))
+            .child(group("One agent alone", "Those you start with \"+ Run agent\"."))
+            .children(self.item_lines(alone, cx))
+            // What features add is about swarms too.
+            .child(group("Swarms", ""))
+            .children(self.item_lines(swarms, cx))
+    }
+
+    fn permissions_part(&self, cx: &mut Context<Self>) -> Div {
         let now = self.chosen(MAY.key);
         let may = PERMISSIONS.map(|(id, name, what)| {
             answer(SharedString::from(format!("{}-{id}", MAY.key)), now == id, name, what).on_click(cx.listener(move |this, _, window, cx| this.set_default(MAY.key, id.into(), window, cx)))
         });
-        let lines = AGENTS.iter().enumerate().map(|(i, item)| {
-            let control = if item.all.is_empty() { self.toggle(item.key, cx).into_any_element() } else { self.choice(item, cx).into_any_element() };
-            entry_line(item.title, item.about, control).when(i == 0, |d| d.border_t_0())
-        });
         col()
-            .child(opening("Agents", "For agents that work in the background. Chats in this window still ask you."))
-            .child(col().gap(px(4.)).p(px(8.)).mb(px(14.)).rounded(px(12.)).bg(rgb(RAISED)).child(div().px(px(12.)).pt(px(6.)).pb(px(2.)).font_weight(FontWeight::MEDIUM).child(MAY.title)).child(say(MAY.about).px(px(12.)).pb(px(4.))).children(may))
-            .children(lines)
+            .child(entry_line("Your chats", "You choose in each chat, beside the message box: Read only, Ask, or Full access.", div()).border_t_0())
+            .child(entry_more(MAY.title, MAY.about, MAY.more, div()).pb(px(6.)))
+            .child(col().gap(px(2.)).mx(px(-10.)).pb(px(14.)).children(may))
     }
 
-    fn notices_part(&self, cx: &mut Context<Self>) -> Div {
+    fn general_part(&self, cx: &mut Context<Self>) -> Div {
         let awake = Switch::new("awake").checked(self.saved.awake).on_click(cx.listener(|this, on: &bool, window, cx| {
             this.saved.awake = *on;
             this.stay_awake(cx);
@@ -390,35 +404,46 @@ impl Luma {
             this.save(window, cx);
             cx.notify();
         }));
-        let scale = button("text-size", "Open Windows' display page").outline().on_click(|_, _, cx| cx.open_url("ms-settings:display"));
+        let scale = button("text-size", "Windows display settings").outline().on_click(|_, _, cx| cx.open_url("ms-settings:display"));
         col()
-            .child(opening("Notices and power", "What happens while you do something else."))
-            .child(entry_line(NOTICES.title, NOTICES.about, self.notice_choice(cx)))
-            .child(entry_line(AWAKE.title, AWAKE.about, awake))
             // A phone does not get this one: it has no window to close.
-            .child(entry_line("Keep running when the window is closed", "Luma stays next to the clock, and chats, swarms and phone access go on. Right-click it there to quit. With this off, closing the window ends Luma.", tray))
-            .child(entry_line("Size of the text", "Luma follows the display scale of Windows. A larger scale makes everything in Luma larger.", scale))
+            .child(entry_more("Keep running in the background", "Closing the window leaves Luma next to the clock.", "Chats, swarms and phone access go on. Right-click it there to quit. With this off, closing the window ends Luma.", tray).border_t_0())
+            .child(entry_more(AWAKE.title, AWAKE.about, AWAKE.more, awake))
+            .child(entry_more("Text size", "Luma follows the scale you set in Windows.", "A larger scale makes everything in Luma larger.", scale))
+            .child(entry_more(NOTICES.title, NOTICES.about, NOTICES.more, self.notice_choice(cx)))
     }
 
-    fn kept_part(&self, cx: &mut Context<Self>) -> Div {
-        let (omp, root) = (&self.state.snapshot.omp, self.state.snapshot.vault.root_path.clone());
-        let place = |path: String| div().min_w_0().font_family(MONO).text_size(px(12.)).text_color(rgb(SOFT)).child(path);
-        let state = if omp.installed { format!("Version {}, with {} models", omp.version.as_deref().unwrap_or("?"), omp.total_models) } else { "Not installed. START.txt in the Luma folder has the line that gets it, or see omp.sh. Then press Refresh catalog.".into() };
-        let state = row().items_start().gap_2().child(div().pt(px(7.)).child(dot(if omp.installed { GOOD } else { BAD }))).child(div().flex_1().min_w_0().child(state));
-        let read = button("set-catalog", "Refresh catalog").outline().on_click(cx.listener(|this, _, window, cx| this.read_catalog(window, cx)));
-        let clean = button("clean-templates", "Clean templates").outline().on_click(cx.listener(|this, _, window, cx| match this.vault_id() {
+    fn about_part(&self, cx: &mut Context<Self>) -> Div {
+        let omp = &self.state.snapshot.omp;
+        let state = if omp.installed { format!("Version {}, with {} models.", omp.version.as_deref().unwrap_or("?"), omp.total_models) } else { "Not installed, so no model can answer.".into() };
+        let more = match &omp.binary {
+            Some(path) if omp.installed => format!("The program that talks to the models for Luma. It is at {path}."),
+            _ => "The program that talks to the models for Luma. START.txt in the Luma folder has the line that gets it, or see omp.sh. Then press Refresh.".into(),
+        };
+        let read = button("set-catalog", "Refresh").outline().on_click(cx.listener(|this, _, window, cx| this.read_catalog(window, cx)));
+        let luma = format!("Version {}, with core {}. Made by bsodgod. MIT license.", env!("CARGO_PKG_VERSION"), self.state.version);
+        col()
+            .child(entry_line("Luma", luma, div()).border_t_0())
+            .child(entry_more("OMP", state, more, dot(if omp.installed { GOOD } else { BAD })))
+            .child(entry_line("New models", "Asks your providers which models they have now.", read))
+    }
+
+    fn storage_part(&self, cx: &mut Context<Self>) -> Div {
+        let root = self.state.snapshot.vault.root_path.clone();
+        let clean = button("clean-templates", "Clean up").outline().on_click(cx.listener(|this, _, window, cx| match this.vault_id() {
             Ok(id) => this.change("vault_update_settings", json!({ "project": id, "cleanTemplates": true }), window, cx, |_, _, _| {}),
             Err(why) => this.fail(why, window, cx),
         }));
-        let import = button("import-folder", "Import folder…").outline().on_click(cx.listener(|this, _, window, cx| this.import_folder(window, cx)));
+        let place = div().font_family(MONO).text_size(px(12.)).text_color(rgb(SOFT)).child(root);
         col()
-            .child(heading("OMP", "The program that talks to the models for Luma.", div()).pt_0())
-            .child(col().gap(px(4.)).pb(px(14.)).child(state).children(omp.binary.clone().filter(|_| omp.installed).map(|path| place(path).pl(px(15.)))))
-            .child(entry_line("Models", "Asks the providers again which models they have.", read))
-            .child(heading("Vault", "The documents of all your projects.", div()))
-            .child(place(root).pb(px(14.)))
-            .child(entry_line("Import notes", "Copies the Markdown files of a folder, such as an Obsidian vault, into this project's Vault.", import))
-            .child(entry_line("Clean templates", "Removes old template files that nobody changed. Your documents stay.", clean))
+            .child(col().pb(px(14.)).child(entry_line("Vault", "The documents of all your projects are in this folder.", div()).border_t_0().pb(px(4.))).child(place))
+            .child(entry_line("Old templates", "Removes template files of the Vault that nobody changed.", clean))
+    }
+
+    /// Copies what somebody wrote elsewhere into the Vault.
+    pub fn import_line(&self, cx: &mut Context<Self>) -> Div {
+        let import = button("import-folder", "Choose a folder…").outline().on_click(cx.listener(|this, _, window, cx| this.import_folder(window, cx)));
+        entry_line("Notes from a folder", "Copies Markdown files, such as an Obsidian vault, into this project's Vault.", import)
     }
 
     fn import_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -473,10 +498,10 @@ mod tests {
     #[test]
     fn a_setting_is_told_in_the_words_of_the_page() {
         let is = |key, value| told(key, &value).map(|(title, value)| format!("{title}: {}", value.unwrap_or("?".into()))).unwrap_or_default();
-        assert_eq!(is(MAY.key, json!("acceptEdits")), "What an agent may do at most: Read and change files");
-        assert_eq!([is("defaultTimeoutSeconds", json!(600)), is("defaultTimeoutSeconds", json!(75))], ["Longest time: 10 min", "Longest time: 75 s"]);
-        assert_eq!([is("autoFallback", json!(true)), is("defaultConcurrency", json!(5)), is("other", json!(1))], ["Use the fallback: on", "Agents at once: 5", ""]);
-        assert_eq!([is(MAY.key, json!("Read-only")), is("defaultEffort", json!("most")), is("autoFallback", json!("yes"))], ["What an agent may do at most: ?", "Effort: ?", "Use the fallback: ?"]);
+        assert_eq!(is(MAY.key, json!("acceptEdits")), "Agents in the background: Read and change files");
+        assert_eq!([is("defaultTimeoutSeconds", json!(600)), is("defaultTimeoutSeconds", json!(75))], ["Time limit: 10 min", "Time limit: 75 s"]);
+        assert_eq!([is("autoFallback", json!(true)), is("defaultConcurrency", json!(5)), is("other", json!(1))], ["Use the second model: on", "Agents at once: 5", ""]);
+        assert_eq!([is(MAY.key, json!("Read-only")), is("defaultEffort", json!("most")), is("autoFallback", json!("yes"))], ["Agents in the background: ?", "Effort: ?", "Use the second model: ?"]);
         // Everything the backend keeps has its words here.
         let all = json!(Defaults::default());
         assert!(all.as_object().unwrap().keys().all(|key| told(key, &all[key]).is_some()) && all.as_object().unwrap().len() == AGENTS.len() + 1);

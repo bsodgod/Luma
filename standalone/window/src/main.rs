@@ -142,6 +142,9 @@ const GLOBAL: [Entry; 6] = [
     (Page::Settings, "Settings", "Settings", "settings"),
 ];
 
+/// Made from `docs/pages`.
+pub const DOCS: &str = "https://bsodgod.github.io/Luma/";
+
 /// What waits for the person stands right under the chats.
 const FIRST: Page = Page::More("work");
 
@@ -988,6 +991,29 @@ impl Luma {
         line.gap(px(9.)).px(px(10.)).child(icon).child(div().min_w_0().truncate().child(name)).children(mark).child(div().flex_1()).child(small().text_size(px(11.)).text_color(rgb(color)).when(live.is_some(), |d| d.font_weight(FontWeight::SEMIBOLD)).child(badge))
     }
 
+    /// The way to the documentation, and which version this is. It stands below the pages, so that it is in sight however
+    /// long their list is.
+    fn docs_line(&self, icons: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let sign = |name: &str, size| Icon::empty().path(format!("icons/{name}.svg")).size(px(size)).text_color(rgb(DIM));
+        let line = row()
+            .id("docs")
+            .test_support()
+            .role(Role::Link)
+            .aria_label("Documentation")
+            .flex_none()
+            .h(px(31.))
+            .my(px(5.))
+            .mx(px(if Room::now().tight() { 5. } else { 8. }))
+            .rounded(px(6.))
+            .cursor_pointer()
+            .text_color(rgb(SOFT))
+            .hover(|d| d.bg(rgb(HOVER)).text_color(rgb(TEXT)))
+            .tooltip(|window, cx| Tooltip::new(concat!("Opens in your browser. This is Luma ", env!("CARGO_PKG_VERSION"), ".")).build(window, cx))
+            .on_click(cx.listener(|this, _, window, cx| this.open_link(DOCS, window, cx)))
+            .child(sign("circle-question-mark", 15.).when(!icons, |d| d.ml(px(10.))));
+        if icons { line.justify_center() } else { line.gap(px(9.)).pr(px(10.)).child(div().flex_1().min_w_0().truncate().child("Documentation")).child(small().text_size(px(11.)).child(env!("CARGO_PKG_VERSION"))) }
+    }
+
     fn recent(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let (here, all) = (self.listed_chats(8), self.chats_here());
         let more = (all > here.len()).then(|| {
@@ -1121,7 +1147,7 @@ impl Luma {
                     .children(lines.into_iter().map(|l| l.1)),
             ).child(more_below(scroll)))
             .children(self.update_button(icons, cx))
-            .when(!icons, |d| d.child(small().px(px(18.)).py(px(9.)).text_size(px(11.)).child(concat!("Luma ", env!("CARGO_PKG_VERSION")))))
+            .child(self.docs_line(icons, cx))
     }
 
     /// The chat's name, with the other chats under it.
@@ -1146,7 +1172,7 @@ impl Luma {
         match self.page {
             Page::Providers if self.loaded && omp.installed => Some(format!("{} accounts with {} models. OMP {} keeps the sign-ins.", self.state.snapshot.accounts().len(), self.state.snapshot.choices().len(), omp.version.as_deref().unwrap_or(""))),
             Page::Providers => Some("The accounts your models come from.".into()),
-            Page::Settings => Some("How Luma and its agents behave.".into()),
+            Page::Settings => self.settings.title().1,
             Page::Disassembler => Some("The programs in this folder, and what takes them apart.".into()),
             Page::More(id) => features::sheet(id).map(|p| p.about).filter(|a| !a.is_empty()).map(Into::into),
             _ => None,
@@ -1160,12 +1186,19 @@ impl Luma {
             Page::More(id) => features::sheet(id).map(|p| p.title),
             _ => None,
         };
-        let title: SharedString = PROJECT.iter().chain(&GLOBAL).find(|p| p.0 == seat(self.page)).map(|p| p.2).or(more).map_or(chat.into(), Into::into);
+        let title: SharedString = PROJECT.iter().chain(&GLOBAL).find(|p| p.0 == seat(self.page)).map(|p| p.2).filter(|_| self.page != Page::Settings).or(more).or(self.settings.title().0.filter(|_| self.page == Page::Settings)).map_or(chat.into(), Into::into);
         let line = self.page_line().filter(|_| !room.tight());
         let high = if room.tight() { 14. } else if line.is_some() { 23. } else { 18. };
         let title = div().min_w_0().truncate().font_family(SIGN).text_size(px(high)).child(title);
         // The sidebar has no room for the chats, so they hang on the name of this one.
         let title = if room.icons() && self.page == Page::Chat { self.chat_list(title, cx).into_any_element() } else { title.into_any_element() };
+        let back = (self.page == Page::Settings && self.settings.inside()).then(|| {
+            Button::new("settings-back").ghost().icon(IconName::ArrowLeft).tooltip("All settings").accessibility_label("All settings").on_click(cx.listener(|this, _, window, cx| this.go(Page::Settings, window, cx)))
+        });
+        let title = match back {
+            Some(back) => row().gap(px(6.)).ml(px(-8.)).min_w_0().child(back).child(div().min_w_0().child(title)).into_any_element(),
+            None => title,
+        };
         // Beside its name stands whether it works or has ended.
         let begun = self.chat().filter(|c| self.page == Page::Chat && !c.messages.is_empty()).map(|c| (self.light_of(&c.known.id), c.known.id.clone()));
         let title = match begun {
@@ -1341,9 +1374,9 @@ const PIN: &str = r##"<svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-
 // Some lie ready for features to come.
 #[rustfmt::skip]
 assets::icon_assets!(More, [
-    AlarmClock, AppWindow, AudioLines, Binary, BookOpen, CalendarClock, ChartNoAxesColumn, CircleCheck, Clipboard, Clock, Columns3, Cpu, Crosshair, DoorOpen, Eye, FileDiff,
-    FileSearch, FlaskConical, FolderTree, Gauge, GitCompare, GitFork, Hourglass, Image, Inbox, KeyRound, Layers, Library, Link, List, ListChecks, ListTodo, MessageCircleDashed,
-    MessageSquare, Mic, MousePointerClick, NotebookPen, Package, Paperclip, Pause, Pencil, Play, Plug, Quote, Repeat, Reply, Rocket, Scale, ScanSearch, ScrollText, Send, Settings, Share2, ShelvingUnit,
+    AlarmClock, AppWindow, AudioLines, Binary, Bot, BookOpen, CalendarClock, ChartNoAxesColumn, CircleCheck, CircleQuestionMark, Clipboard, Clock, Columns3, Cpu, Crosshair, DoorOpen, Eye, FileDiff,
+    FileSearch, FlaskConical, FolderTree, Gauge, GitCompare, GitFork, HardDrive, Hourglass, Image, Inbox, Info, Keyboard, KeyRound, Layers, Library, Link, List, ListChecks, ListTodo, MessageCircleDashed,
+    MessageSquare, Mic, MousePointerClick, NotebookPen, Package, Paperclip, Pause, Pencil, Play, Plug, Quote, Repeat, Reply, Rocket, Scale, ScanSearch, ScrollText, Send, Settings, Settings2, Share2, ShelvingUnit,
     ShieldBan, ShieldCheck, Smartphone, Square, SquareTerminal, Split, Star, StarFill, Table2, Target, TextCursorInput, Timer, Trash, Trophy, Users, Volume2, Waypoints, Workflow, Wrench, Zap,
 ]);
 
@@ -1435,6 +1468,11 @@ mod tests {
     use super::{FIRST, REVERSING, features, groups, seat, settings, Answer, FRESH, RESTARTED, SILENT, STOPPED, about_here, again_after, dropped_folder, hangs, heard, old, unanswered, when};
     use serde_json::json;
     use std::path::PathBuf;
+
+    #[test]
+    fn the_line_to_the_documentation_has_its_icon() {
+        assert!(super::has_icon("circle-question-mark"));
+    }
 
     #[test]
     fn whoever_asks_the_backend_hears_of_it_when_there_is_no_answer() {

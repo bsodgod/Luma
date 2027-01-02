@@ -34,7 +34,7 @@ pub const FEATURE: Feature = Feature {
     on_swarm: Some(Luma::watch_swarm),
     on_agent: Some(Luma::watch_agent),
     dialog: Some((Luma::watch_form, |this| this.parts.swarmwatch.form = None)),
-    settings: Some(("Agents", Luma::watch_setting)),
+    settings: &[(crate::settings::Part::Agents, Luma::watch_setting)],
     phone: Some(Phone { told: |_, _| Value::Null, act: Luma::watch_from_phone }),
     tools: &[
         HostTool {

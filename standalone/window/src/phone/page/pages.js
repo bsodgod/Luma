@@ -291,7 +291,7 @@ SCREENS.more = {
   tab: "more", top: () => ({ title: "More" }),
   draw: () => [
     part("Used of your plans", limitsNow()),
-    part("Luma", [["note", "Notes", "notes", "What every model is told"], ["gauge", "Usage", "usage", "Limits, runs and costs"], ["route", "Routing", "routing", "Which model gets which job"], ["key", "Providers", "providers", "Your accounts"], ["plug", "MCPs", "mcps", "Tools that models can use"], ["chip", "Disassembler", "disasm", "Files that are open for study"], ...MORE, ["gear", "Settings", "settings", "How agents and Luma behave"]].map(([sign, name, to, about]) => menuLine(sign, name, () => open(to), about))),
+    part("Luma", [["note", "Notes", "notes", "Rules, also for some tasks only"], ["gauge", "Usage", "usage", "Limits, runs and costs"], ["route", "Routing", "routing", "Which model gets which job"], ["key", "Providers", "providers", "Your accounts"], ["plug", "MCPs", "mcps", "Tools that models can use"], ["chip", "Disassembler", "disasm", "Files that are open for study"], ...MORE, ["gear", "Settings", "settings", "How agents and Luma behave"]].map(([sign, name, to, about]) => menuLine(sign, name, () => open(to), about))),
     part("This phone", !onHome() && menuLine("phone", "Put Luma on your home screen", homeSheet, "It opens like an app then, without the browser around it"), menuLine("bell", "Notify me", () => open("notify"), BELLS.find(b => b.id === bell.wants).name)),
     h("p", "small end", `Luma ${home.version}`.trim()),
   ],

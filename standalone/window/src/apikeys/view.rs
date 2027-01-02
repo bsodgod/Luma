@@ -3,7 +3,7 @@
 use super::{All, One, could, has_plan, key_is_off, lender, plans_own, why, with};
 use crate::hub::{Route, Snapshot};
 use crate::look::*;
-use crate::settings::opening_with;
+use crate::settings::{Part, entry_more};
 use crate::{Page, Luma};
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::ButtonVariants as _;
@@ -13,7 +13,6 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 use serde_json::{Value, json};
 
-const ABOUT: &str = "An API key is a long password, and the provider may charge you each time it is used. Luma only uses the keys that are on here. Your plans, such as Claude Pro or ChatGPT Plus, go on either way.";
 const FOOT: &str = "This holds for everything Luma starts, not for OMP in a terminal or for other programs. A command that a chat runs can still read a key from a file by itself. While a key is off, commands and MCP servers do not get it from Windows either, except one that other programs need too, such as those of Amazon, Cloudflare and Hugging Face. Keys that you gave OMP's memory or voice in its own settings are not in this list. Luma still asks providers which models they have and what is left of your limits. No model answers then.";
 /// Why a phone's switch is locked.
 pub const ONLY_HERE: &str = "Only the PC can turn a key on.";
@@ -179,8 +178,13 @@ pub(super) fn items(lines: &[Line]) -> Value {
 impl Luma {
     /// Opens the part.
     pub fn apikeys_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.settings.show_keys();
-        self.go(Page::Settings, window, cx);
+        self.open_settings(Part::Keys, window, cx);
+    }
+
+    /// Looks for keys once more.
+    pub fn apikeys_again(&self, cx: &mut Context<Self>) -> AnyElement {
+        let looking = self.parts.apikeys.looking;
+        press("apikeys-look", if looking { "Looking…" } else { "Look again" }).outline().disabled(looking).on_click(cx.listener(|this, _, window, cx| this.apikeys_look(window, cx))).into_any_element()
     }
 
     /// The button that does so.
@@ -203,7 +207,6 @@ impl Luma {
     pub fn apikeys_part(&self, cx: &mut Context<Self>) -> Div {
         let (part, s) = (&self.parts.apikeys, &self.state.snapshot);
         let all = &part.now;
-        let again = press("apikeys-look", if part.looking { "Looking…" } else { "Look again" }).outline().disabled(part.looking).on_click(cx.listener(|this, _, window, cx| this.apikeys_look(window, cx)));
         let find = part.find.read(cx).value().to_string();
         let found = search(all, s, &find);
         let mut shown = lines(all, s);
@@ -220,17 +223,16 @@ impl Luma {
         let nobody = (found.is_empty() && !find.trim().is_empty()).then(|| say("No provider like this.").py(px(12.)));
         let found: Vec<_> = found.into_iter().enumerate().map(|(i, l)| self.apikeys_line(l, i == 0, cx)).collect();
         col()
-            .child(opening_with("API keys", ABOUT, again))
+            .child(entry_more("Your plans go on either way", "Such as Claude Pro or ChatGPT Plus. This is only about keys.", FOOT, div()).border_t_0())
             .children(failed)
             .children(damaged)
             .children(moved)
             .children(none)
             .children(shown)
-            .child(heading("Other providers", "Decide before there is a key.", div()))
+            .child(heading("Other providers", "Allow or forbid a key before you have one.", div()))
             .child(Input::new(&part.find).bg(rgb(INSET)))
             .children(nobody)
             .children(found)
-            .child(small().pt(px(26.)).child(FOOT))
     }
 
     /// Above the message box: keys that Luma left off, and why the model of this chat cannot answer.

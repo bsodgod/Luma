@@ -12,7 +12,7 @@ use crate::keep::Kept;
 use crate::look::*;
 use crate::notice::News;
 use crate::providers::own_words;
-use crate::settings::entry_line;
+use crate::settings::entry_more;
 use crate::squad::{Cut, Member, Pause, Phase, Squad, State, Why, next_try};
 use crate::swarm::{here, moment};
 use crate::usage::is_about;
@@ -43,7 +43,7 @@ pub const FEATURE: Feature = Feature {
         let what = if swarm { "A swarm" } else { "A chat" };
         (swarm || !this.board.wait.chats.is_empty()).then(|| format!("{what} is set to go on by itself later. It cannot while Luma is closed."))
     }),
-    settings: Some(("Agents", Luma::keep_for_me)),
+    settings: &[(crate::settings::Part::Agents, Luma::keep_for_me)],
     dialog: Some((Luma::own_form, |this| this.board.wait.writing = None)),
     ..BARE
 };
@@ -746,7 +746,7 @@ impl Luma {
                 cx.notify();
             }))
         }));
-        Some(entry_line("Keep for me", "A swarm leaves this much of each plan for you, then waits and asks.", choice).into_any_element())
+        Some(entry_more("Save some of my plan", "A swarm leaves this much for you.", "It counts for each plan. Once only that much is left, the swarm waits and asks.", choice).into_any_element())
     }
 
     /// Where the person writes the result of a part that was refused.

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When something does not work | Luma documentation</title>
+<meta name="description" content="The usual troubles and what helps. Luma names most of them itself, in a line at the top.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="site.css">
+<script src="first.js"></script>
+</head>
+<body>
+<a class="skip" href="#text">Skip to the text</a>
+<header>
+<button type="button" id="menu" aria-expanded="false" aria-controls="pages">Menu</button>
+<a class="name" href="index.html"><svg class="wisp" viewBox="26 38 484 484" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M383.5 140.9 C461.4 144.5 505 197.6 501.6 269.5 C497.5 358.4 420.4 423.9 318.5 419.2 C262.5 416.6 204.7 367.7 53.9 404.8 Q30.7 407.8 48.2 396.6 C116.1 357.7 171.6 327.5 206 276.8 C163.2 271.8 109.9 254.2 84.9 233.6 Q76.1 227.2 89.2 225.8 C216.3 227.6 276.6 135.9 383.5 140.9Z M395.3 247.5 C391.4 267.8 376 282 360.8 279.1 C345.6 276.3 336.4 257.4 340.2 237.1 C344.1 216.7 359.5 202.6 374.7 205.4 C389.9 208.3 399.1 227.1 395.3 247.5Z M464.3 214.7 C468.8 233.8 462.9 251.5 451.1 254.3 C439.3 257.1 426 243.9 421.5 224.8 C417 205.7 422.9 188 434.7 185.2 C446.5 182.4 459.8 195.6 464.3 214.7Z"/></svg>Luma <span>docs</span></a>
+<button type="button" id="find"><span>Search</span><kbd>Ctrl K</kbd></button>
+<button type="button" id="light" aria-label="Switch between light and dark"></button>
+<a class="get" href="https://github.com/bsodgod/Luma/releases/latest">Download</a>
+</header>
+<div class="sides">
+<nav id="pages" aria-label="Pages"><section><h2>Start here</h2><ul><li><a href="index.html">Welcome</a></li><li><a href="install.html">Install Luma</a></li><li><a href="sign-in.html">Sign in</a></li><li><a href="first-chat.html">Your first chat</a></li><li><a href="words.html">Words you will meet</a></li></ul></section>
+<section><h2>Chats</h2><ul><li><a href="writing.html">Write, add pictures and steer</a></li><li><a href="access.html">What a model may do</a></li><li><a href="changes.html">See and undo changes</a></li><li><a href="better-answers.html">Get better answers</a></li><li><a href="long-chats.html">When a chat gets long</a></li></ul></section>
+<section><h2>Let it work for you</h2><ul><li><a href="swarms.html">Swarms</a></li><li><a href="needs-you.html">Needs you</a></li><li><a href="jobs.html">Jobs</a></li><li><a href="long-lists.html">Long list</a></li><li><a href="chief.html">Chief</a></li></ul></section>
+<section><h2>Teach it</h2><ul><li><a href="instructions.html">Instructions</a></li><li><a href="memory.html">Memory and Vault</a></li><li><a href="skills.html">Skills and recipes</a></li><li><a href="mcp.html">MCP servers</a></li></ul></section>
+<section><h2>Use it elsewhere</h2><ul><li><a href="phone.html">Phone</a></li><li><a href="anywhere.html">Ask from any program</a></li><li><a href="computer-use.html">Computer use</a></li></ul></section>
+<section><h2>Models and cost</h2><ul><li><a href="plans-and-keys.html">Plans and API keys</a></li><li><a href="routes.html">Routing</a></li><li><a href="refusals.html">Refusals</a></li></ul></section>
+<section><h2>Security work</h2><ul><li><a href="reversing.html">Reversing</a></li><li><a href="artex.html">Artex</a></li></ul></section>
+<section><h2>Look something up</h2><ul><li><a href="settings.html">Settings</a></li><li><a href="shortcuts.html">Shortcuts</a></li><li><a href="your-data.html">Your data</a></li><li><a href="update.html">Update or remove Luma</a></li><li><a href="problems.html" aria-current="page">Problems</a></li></ul></section></nav>
+<main id="text">
+<article>
+<h1>When something does not work</h1>
+<p class="about">The usual troubles and what helps. Luma names most of them itself, in a line at the top.</p>
+
+<h2 id="luma-does-not-start"><a href="#luma-does-not-start">Luma does not start</a></h2>
+<ul><li><strong>&quot;Windows protected your PC&quot;:</strong> press <strong>More info</strong>, then <strong>Run anyway</strong>. It appears because Luma is not signed.</li>
+<li><strong>There is no &quot;Run anyway&quot;, or Windows names Smart App Control:</strong> Luma cannot run on this PC as Windows is set now.</li>
+<li><strong>&quot;Luma's core folder is missing&quot;:</strong> you started it inside the zip, or moved <code>Luma.exe</code> alone. Copy the whole folder <code>Luma</code>, see <a href="install.html#get-luma">Install</a>.</li></ul>
+<h2 id="a-line-at-the-top"><a href="#a-line-at-the-top">A line at the top</a></h2>
+<ul><li><strong>&quot;Node.js is missing&quot; or &quot;too old&quot;:</strong> do the first line of <a href="install.html#get-what-luma-needs">Get what Luma needs</a>, then press <strong>Start again</strong>.</li>
+<li><strong>&quot;OMP is not installed&quot;:</strong> do the third line there, then press <strong>Refresh catalog</strong> on the page Providers.</li>
+<li><strong>Luma's core stopped:</strong> it starts again by itself. If not, press <strong>Start again</strong>.</li></ul>
+<p>Still there? Quit Luma and start it again.</p>
+<h2 id="there-are-no-models"><a href="#there-are-no-models">There are no models</a></h2>
+<ul><li>Finish the sign-in: the black window waits until you click into it and press a key.</li>
+<li>Press <strong>Refresh catalog</strong> on the page Providers.</li>
+<li>If the model belongs to an API key, look whether the key is on in Settings, API keys.</li></ul>
+<h2 id="an-answer-fails"><a href="#an-answer-fails">An answer fails</a></h2>
+<ul><li><strong>The plan is used up:</strong> wait, or pick a model of another plan. See <a href="plans-and-keys.html#when-a-plan-is-used-up">Plans and API keys</a>.</li>
+<li><strong>Anything else:</strong> press <strong>Try again</strong> under the message. If it fails again, try another model.</li></ul>
+<h2 id="it-does-not-do-what-i-asked"><a href="#it-does-not-do-what-i-asked">It does not do what I asked</a></h2>
+<ul><li>It only talks and changes nothing: look whether the chat is set to <a href="access.html">Read only</a>.</li>
+<li>It forgets what you said: the chat may be full. See <a href="long-chats.html">When a chat gets long</a>.</li>
+<li>It changed the wrong thing: <a href="changes.html">undo it</a>, then say it more exactly.</li></ul>
+<h2 id="undo-is-missing"><a href="#undo-is-missing">Undo is missing</a></h2>
+<p>It needs Git, and a folder with less than 20,000 files and 300 MB. The line under the answer says which it is.</p>
+<h2 id="the-phone-does-not-reach-the-pc"><a href="#the-phone-does-not-reach-the-pc">The phone does not reach the PC</a></h2>
+<p>See <a href="phone.html#when-it-does-not-reach-the-pc">Luma on your phone</a>.</p>
+<h2 id="ask-for-help"><a href="#ask-for-help">Ask for help</a></h2>
+<p><a href="https://github.com/bsodgod/Luma/issues">Open an issue on GitHub</a>. Say what you did, what you saw, and which version you have: it stands at the bottom left of the window. Take keys and private things out first.</p>
+<p class="more">Every detail is in the guide: <a href="https://github.com/bsodgod/Luma/blob/main/standalone/window/README.md#when-something-stops">When something stops</a>.</p>
+</article>
+<div class="near"><a class="before" href="update.html"><span>Before</span>Update or remove Luma</a><span></span></div>
+<footer><p>Something wrong or missing here? <a href="https://github.com/bsodgod/Luma/issues">Tell us on GitHub</a>.</p></footer>
+</main>
+<nav class="here" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#luma-does-not-start">Luma does not start</a></li><li><a href="#a-line-at-the-top">A line at the top</a></li><li><a href="#there-are-no-models">There are no models</a></li><li><a href="#an-answer-fails">An answer fails</a></li><li><a href="#it-does-not-do-what-i-asked">It does not do what I asked</a></li><li><a href="#undo-is-missing">Undo is missing</a></li><li><a href="#the-phone-does-not-reach-the-pc">The phone does not reach the PC</a></li><li><a href="#ask-for-help">Ask for help</a></li></ul></nav>
+</div>
+<dialog id="search" aria-label="Search"><form method="dialog"><input type="search" placeholder="What are you looking for?" aria-label="What are you looking for?" autocomplete="off" spellcheck="false"><button>Close</button></form><ol></ol><p></p></dialog>
+<script src="find.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

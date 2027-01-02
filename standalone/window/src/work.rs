@@ -53,7 +53,7 @@ pub const FEATURE: Feature = Feature {
     }),
     beat: Some(Luma::work_beat),
     news: Some(Luma::work_news),
-    settings: Some(("Notices and power", Luma::notice_text)),
+    settings: &[(crate::settings::Part::General, Luma::notice_text)],
     phone: Some(Phone { told: |this, _| this.told_work(), act: Luma::work_from_phone }),
     pressed: Some(Luma::notice_pressed),
     hushes: Some(Luma::later_aside),

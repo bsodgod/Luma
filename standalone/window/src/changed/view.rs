@@ -7,7 +7,7 @@ use crate::chat::mild;
 use crate::look::*;
 use crate::omp;
 use crate::phone::{Back, UNKNOWN};
-use crate::settings::entry_line;
+use crate::settings::entry_more;
 use crate::squad::Squad;
 use crate::undo::{self, Change};
 use crate::{Luma, hub};
@@ -185,7 +185,7 @@ impl Luma {
     /// What Luma and its chats keep on this PC, and how much that takes, in Settings.
     pub(super) fn changed_cost(&self, _: &mut Context<Self>) -> Option<AnyElement> {
         let Cost { copies, history, damaged, talks, programs } = self.parts.changed.cost?;
-        let about = format!("Luma copies a folder before a chat or a swarm changes files in it, so that you can undo that. A copy is deleted after {0} days, or sooner when they take more than 2 GB together, except those of a folder with a new one that day. What a swarm changed stays as long as the swarm is in the list, at most {0} days. \"Clear history\" on the Swarm page deletes that sooner.", undo::DAYS);
+        let more = format!("Luma copies a folder before a chat or a swarm changes files in it. A copy is deleted after {0} days, or sooner when they take more than 2 GB together, except those of a folder with a new one that day. What a swarm changed stays as long as the swarm is in the list, at most {0} days. \"Clear history\" on the Swarm page deletes that sooner.", undo::DAYS);
         let show = button("show-programs", "Show in Explorer").outline().on_click(|_, _, cx| {
             let agent = hub::agent();
             if let Some(folder) = PROGRAMS.iter().map(|name| agent.join(name)).find(|folder| folder.is_dir()) {
@@ -198,11 +198,11 @@ impl Luma {
             }
         });
         let all = col()
-            .child(entry_line("Copies for Undo", about, small().child(size(copies))))
-            .children((history > 0).then(|| entry_line("History", "All messages, refusals, findings and the Shelf's list. \"Forget\" under Messages in the Vault makes room for new ones, and \"Forget all\" makes the file smaller.", small().child(size(history)))))
-            .children((damaged > 0).then(|| entry_line("Damaged history", "The file with your messages as it was before Luma mended it. It can still have words that you deleted since then. Delete it when you miss nothing.", row().gap_3().child(aside).child(small().child(size(damaged))))))
-            .children((talks > 0).then(|| entry_line("OMP's conversations", "What chats and agents said, with all tool results. OMP in a terminal uses them too.", small().child(size(talks)))))
-            .children((programs > 0).then(|| entry_line("Programs taken apart", "A copy and a database of each program that a disassembler opened. They stay until you delete them.", row().gap_3().child(show).child(small().child(size(programs))))));
+            .child(entry_more("Copies for Undo", format!("So you can take back what a model changed. Kept for up to {} days.", undo::DAYS), more, small().child(size(copies))))
+            .children((history > 0).then(|| entry_more("History", "All messages, refusals and findings.", "\"Forget\" under Messages in the Vault makes room for new ones, and \"Forget all\" makes the file smaller.", small().child(size(history)))))
+            .children((damaged > 0).then(|| entry_more("Damaged history", "Your messages as they were before Luma mended the file.", "It can still have words that you deleted since then. Delete it when you miss nothing.", row().gap_3().child(aside).child(small().child(size(damaged))))))
+            .children((talks > 0).then(|| entry_more("Conversations", "What chats and agents said, with all tool results.", "OMP in a terminal uses them too.", small().child(size(talks)))))
+            .children((programs > 0).then(|| entry_more("Programs taken apart", "A copy and a database of each one.", "They stay until you delete them.", row().gap_3().child(show).child(small().child(size(programs))))));
         Some(all.into_any_element())
     }
 

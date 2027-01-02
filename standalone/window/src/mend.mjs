@@ -141,7 +141,7 @@ function save(from, to, name) {
 
 /** What the person hears of it: whether there are messages, `some` of what was saved, and the damaged file's name. */
 function words(messages, some, name) {
-  const where = `The damaged file is kept as ${name}. Settings shows it under “OMP and Vault”.`;
+  const where = `The damaged file is kept as ${name}. Settings shows it under “Storage”.`;
   if (messages) return `The file with your saved messages was damaged. Luma saved what could still be read: ${listed(some)}. ${where}`;
   if (some.length) return `The file with your saved messages was damaged, and none of the messages in it could be read. Your chats are still there. Luma saved the rest: ${listed(some)}. ${where}`;
   return `The file with your saved messages was damaged, and nothing in it could be read, so Luma began a new one. Your chats are still there. ${where}`;

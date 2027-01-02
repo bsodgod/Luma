@@ -234,7 +234,7 @@ pub fn remains(done: &Value) -> String {
         Some("held") => format!(" Another program holds the file now, {later}"),
         _ => String::new(),
     };
-    let aside = if done["aside"] == true { " A damaged file that Luma kept can still have them. Settings shows it under “OMP and Vault”." } else { "" };
+    let aside = if done["aside"] == true { " A damaged file that Luma kept can still have them. Settings shows it under “Storage”." } else { "" };
     file + aside
 }
 

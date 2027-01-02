@@ -375,13 +375,13 @@ fn record(here: &Here) -> String {
     all.join("\n")
 }
 
-/// What to do if no program is open in IDA, and whether that is done under Settings, Doors. `ever`: one was open before.
+/// What to do if no program is open in IDA, and whether that is done under Settings, Other programs. `ever`: one was open before.
 fn closed(there: There, name: &str, ever: bool) -> (String, bool) {
-    let doors = |what: &str| (format!("Luma cannot reach IDA yet. Press {what} next to IDA under Settings, Doors, then start IDA again."), true);
+    let doors = |what: &str| (format!("Luma cannot reach IDA yet. Press {what} next to IDA under Settings, Other programs, then start IDA again."), true);
     match there {
         There::No => doors("Install"),
         There::Old => doors("Update"),
-        There::Nowhere => ("IDA was not started on this PC yet. Start it once, then press Install next to IDA under Settings, Doors.".into(), false),
+        There::Nowhere => ("IDA was not started on this PC yet. Start it once, then press Install next to IDA under Settings, Other programs.".into(), false),
         There::Yes => {
             let again = if ever { "" } else { " If IDA is open already, start it again once: only then is Luma's plugin in it." };
             (format!("No program is open in IDA. Open {} there, then click again.{again}", if name.is_empty() { "yours" } else { name }), false)
@@ -702,7 +702,7 @@ impl Luma {
         let name = places.first().map(|p| &*p.program).filter(|name| !name.is_empty()).unwrap_or(of_chat);
         let (text, doors) = closed(there(), &plain(name), !self.parts.goto.kept.now.seen.is_empty());
         let notice = Notification::error(text);
-        let notice = if doors { offer(notice, "Open Doors", cx, |this, window, cx| this.go(Page::More("doors"), window, cx)) } else { notice.id::<Goto>() };
+        let notice = if doors { offer(notice, "Open settings", cx, |this, window, cx| this.go(Page::More("doors"), window, cx)) } else { notice.id::<Goto>() };
         window.push_notification(notice.autohide(false), cx);
     }
 
@@ -1018,7 +1018,7 @@ mod tests {
     fn it_says_what_to_do_if_nothing_is_open() {
         assert_eq!(closed(There::Yes, "demo.exe", true), ("No program is open in IDA. Open demo.exe there, then click again.".into(), false));
         assert_eq!(closed(There::Yes, "", false).0, "No program is open in IDA. Open yours there, then click again. If IDA is open already, start it again once: only then is Luma's plugin in it.");
-        assert_eq!(closed(There::Old, "", false), ("Luma cannot reach IDA yet. Press Update next to IDA under Settings, Doors, then start IDA again.".into(), true));
+        assert_eq!(closed(There::Old, "", false), ("Luma cannot reach IDA yet. Press Update next to IDA under Settings, Other programs, then start IDA again.".into(), true));
         assert!(closed(There::No, "", false).0.contains("Press Install") && !closed(There::Nowhere, "", false).1);
     }
 }

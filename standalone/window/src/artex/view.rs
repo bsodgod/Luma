@@ -524,8 +524,8 @@ impl Luma {
         let a = &self.parts.artex;
         let switch = Switch::new("artex-asks").accessibility_label("Artex asks me first").checked(a.kept.now.asks).disabled(a.changing);
         let switch = switch.on_click(cx.listener(|this, on: &bool, window, cx| this.artex_asks(*on, window, cx)));
-        let about = "On: you answer before a test takes a risky step. Off: Artex says yes by itself, and tests run through without you. Either way they stay within the addresses that you allowed. Counts for running tests too.";
-        Some(crate::settings::entry_line("Artex asks me first", about, switch).into_any_element())
+        let more = "Off, Artex says yes by itself, and tests run through without you. Either way they stay within the addresses that you allowed. It counts for running tests too.";
+        Some(crate::settings::entry_more("Artex asks me first", "You answer before a test takes a risky step.", more, switch).into_any_element())
     }
 
     pub(super) fn artex_dialog(&self, cx: &mut Context<Self>) -> Option<AnyElement> {

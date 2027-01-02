@@ -60,7 +60,7 @@ pub static FEATURE: Feature = Feature {
     start: Some(Luma::artex_start),
     beat: Some(Luma::artex_beat),
     dialog: Some((Luma::artex_dialog, |this| this.parts.artex.close())),
-    settings: Some(("Artex", Luma::artex_settings)),
+    settings: &[(crate::settings::Part::Artex, Luma::artex_settings)],
     rows: Some(Luma::artex_rows),
     on_page: Some(|_, id| id == ROW),
     loses: Some(|this, _| this.parts.artex.loses()),

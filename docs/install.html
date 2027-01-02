@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install Luma | Luma documentation</title>
+<meta name="description" content="Put Luma on your PC and get the programs it needs. Plan about ten minutes; most of it is waiting.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="site.css">
+<script src="first.js"></script>
+</head>
+<body>
+<a class="skip" href="#text">Skip to the text</a>
+<header>
+<button type="button" id="menu" aria-expanded="false" aria-controls="pages">Menu</button>
+<a class="name" href="index.html"><svg class="wisp" viewBox="26 38 484 484" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M383.5 140.9 C461.4 144.5 505 197.6 501.6 269.5 C497.5 358.4 420.4 423.9 318.5 419.2 C262.5 416.6 204.7 367.7 53.9 404.8 Q30.7 407.8 48.2 396.6 C116.1 357.7 171.6 327.5 206 276.8 C163.2 271.8 109.9 254.2 84.9 233.6 Q76.1 227.2 89.2 225.8 C216.3 227.6 276.6 135.9 383.5 140.9Z M395.3 247.5 C391.4 267.8 376 282 360.8 279.1 C345.6 276.3 336.4 257.4 340.2 237.1 C344.1 216.7 359.5 202.6 374.7 205.4 C389.9 208.3 399.1 227.1 395.3 247.5Z M464.3 214.7 C468.8 233.8 462.9 251.5 451.1 254.3 C439.3 257.1 426 243.9 421.5 224.8 C417 205.7 422.9 188 434.7 185.2 C446.5 182.4 459.8 195.6 464.3 214.7Z"/></svg>Luma <span>docs</span></a>
+<button type="button" id="find"><span>Search</span><kbd>Ctrl K</kbd></button>
+<button type="button" id="light" aria-label="Switch between light and dark"></button>
+<a class="get" href="https://github.com/bsodgod/Luma/releases/latest">Download</a>
+</header>
+<div class="sides">
+<nav id="pages" aria-label="Pages"><section><h2>Start here</h2><ul><li><a href="index.html">Welcome</a></li><li><a href="install.html" aria-current="page">Install Luma</a></li><li><a href="sign-in.html">Sign in</a></li><li><a href="first-chat.html">Your first chat</a></li><li><a href="words.html">Words you will meet</a></li></ul></section>
+<section><h2>Chats</h2><ul><li><a href="writing.html">Write, add pictures and steer</a></li><li><a href="access.html">What a model may do</a></li><li><a href="changes.html">See and undo changes</a></li><li><a href="better-answers.html">Get better answers</a></li><li><a href="long-chats.html">When a chat gets long</a></li></ul></section>
+<section><h2>Let it work for you</h2><ul><li><a href="swarms.html">Swarms</a></li><li><a href="needs-you.html">Needs you</a></li><li><a href="jobs.html">Jobs</a></li><li><a href="long-lists.html">Long list</a></li><li><a href="chief.html">Chief</a></li></ul></section>
+<section><h2>Teach it</h2><ul><li><a href="instructions.html">Instructions</a></li><li><a href="memory.html">Memory and Vault</a></li><li><a href="skills.html">Skills and recipes</a></li><li><a href="mcp.html">MCP servers</a></li></ul></section>
+<section><h2>Use it elsewhere</h2><ul><li><a href="phone.html">Phone</a></li><li><a href="anywhere.html">Ask from any program</a></li><li><a href="computer-use.html">Computer use</a></li></ul></section>
+<section><h2>Models and cost</h2><ul><li><a href="plans-and-keys.html">Plans and API keys</a></li><li><a href="routes.html">Routing</a></li><li><a href="refusals.html">Refusals</a></li></ul></section>
+<section><h2>Security work</h2><ul><li><a href="reversing.html">Reversing</a></li><li><a href="artex.html">Artex</a></li></ul></section>
+<section><h2>Look something up</h2><ul><li><a href="settings.html">Settings</a></li><li><a href="shortcuts.html">Shortcuts</a></li><li><a href="your-data.html">Your data</a></li><li><a href="update.html">Update or remove Luma</a></li><li><a href="problems.html">Problems</a></li></ul></section></nav>
+<main id="text">
+<article>
+<h1>Install Luma</h1>
+<p class="about">Put Luma on your PC and get the programs it needs. Plan about ten minutes; most of it is waiting.</p>
+
+<h2 id="before-you-begin"><a href="#before-you-begin">Before you begin</a></h2>
+<p>You need:</p>
+<ul><li>Windows 10 or 11, 64-bit</li>
+<li>the internet, and about 1.5 GB of free space</li>
+<li>a plan with an AI company, such as Claude or ChatGPT, or an API key. You can also get one later.</li></ul>
+<h2 id="get-luma"><a href="#get-luma">Get Luma</a></h2>
+<ol><li>Load the newest zip from the <a href="https://github.com/bsodgod/Luma/releases/latest">download page</a>.</li>
+<li>Open the zip. Right-click the folder <code>Luma</code> in it and pick <strong>Copy</strong>.</li>
+<li>Open drive C, right-click an empty place and pick <strong>Paste</strong>. Now it is <code>C:\Luma</code>. If Windows refuses, use your Documents folder.</li>
+<li>Open that folder and double-click <code>Luma.exe</code>.</li></ol>
+<p>Luma's window opens. If a line on top says that Node.js is missing, that is right for now: the next part mends it. End Luma again: press <kbd>Ctrl</kbd>+<kbd>K</kbd>, type <code>quit</code>, press <kbd>Enter</kbd>.</p>
+<aside class="tip"><strong>Good to know</strong><p>If a blue box says &quot;Windows protected your PC&quot;: Windows does not know Luma, because it is not signed. That does not mean something was found. If you got the zip from the page above, press <strong>More info</strong>, then <strong>Run anyway</strong>.</p></aside>
+<h2 id="get-what-luma-needs"><a href="#get-what-luma-needs">Get what Luma needs</a></h2>
+<p>Press the Windows key, type <code>powershell</code> and press <kbd>Enter</kbd>. Copy one line at a time into that window and press <kbd>Enter</kbd>. Wait until it is done before the next one. If Windows asks whether an installer may change your PC, press <strong>Yes</strong>.</p>
+<ol><li>Node.js runs Luma's core:<div class="code"><pre><code>winget install -e --id OpenJS.NodeJS.24 --source winget</code></pre><button type="button" class="copy">Copy</button></div></li>
+<li>Git lets Luma show and undo what a model changed:<div class="code"><pre><code>winget install -e --id Git.Git --source winget</code></pre><button type="button" class="copy">Copy</button></div></li>
+<li>OMP is the program that talks to the models. It is 390 MB, and nothing moves for some minutes:<div class="code"><pre><code>$ProgressPreference='SilentlyContinue'; &amp; ([scriptblock]::Create((irm https://omp.sh/install.ps1))) -Binary -Ref v19.8.11</code></pre><button type="button" class="copy">Copy</button></div></li></ol>
+<p>When you see a green line with &quot;[OK] Installed omp&quot;, close the window. You can skip what it says about a shell.</p>
+<h2 id="start-luma"><a href="#start-luma">Start Luma</a></h2>
+<p>Double-click <code>Luma.exe</code> again. The line about Node.js is gone. To find Luma later, right-click its sign in the taskbar and pick <strong>Pin to taskbar</strong>.</p>
+<p>Something else on your screen? See <a href="problems.html#luma-does-not-start">When something does not work</a>.</p>
+<p>Next: <a href="sign-in.html">sign in</a>.</p>
+<p class="more">Every detail is in the guide: <a href="https://github.com/bsodgod/Luma/blob/main/standalone/window/README.md#what-you-need">What you need</a>, <a href="https://github.com/bsodgod/Luma/blob/main/standalone/window/README.md#install">Install</a>.</p>
+</article>
+<div class="near"><a class="before" href="index.html"><span>Before</span>Luma documentation</a><a class="next" href="sign-in.html"><span>Next</span>Sign in to a model</a></div>
+<footer><p>Something wrong or missing here? <a href="https://github.com/bsodgod/Luma/issues">Tell us on GitHub</a>.</p></footer>
+</main>
+<nav class="here" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#before-you-begin">Before you begin</a></li><li><a href="#get-luma">Get Luma</a></li><li><a href="#get-what-luma-needs">Get what Luma needs</a></li><li><a href="#start-luma">Start Luma</a></li></ul></nav>
+</div>
+<dialog id="search" aria-label="Search"><form method="dialog"><input type="search" placeholder="What are you looking for?" aria-label="What are you looking for?" autocomplete="off" spellcheck="false"><button>Close</button></form><ol></ol><p></p></dialog>
+<script src="find.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

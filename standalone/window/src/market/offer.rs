@@ -5,7 +5,7 @@ use super::{OfferKept, Pick, Ready, What, make, picks};
 use crate::Luma;
 use crate::features::Event;
 use crate::look::*;
-use crate::settings::entry_line;
+use crate::settings::entry_more;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::InputEvent;
 use gpui_kit::component::switch::Switch;
@@ -397,7 +397,7 @@ impl Luma {
             }
             cx.notify();
         }));
-        let line = entry_line("Offer a skill when one fits", "A line over the message box. This PC decides it, no model is asked.", switch);
+        let line = entry_more("Suggest skills", "A line over the message box when one fits.", "This PC decides it. No model is asked.", switch);
         let gone = kept.no.values().filter(|n| **n >= ENOUGH).count();
         let again = (gone > 0 && !kept.off).then(|| {
             let (words, name) = if gone == 1 { ("1 is not offered any more.".into(), "Offer it again") } else { (format!("{gone} are not offered any more."), "Offer them again") };

@@ -11,7 +11,7 @@ use crate::keep::Kept;
 use crate::look::*;
 use crate::omp::Mode;
 use crate::saved::Known;
-use crate::settings::{entry_line, opening};
+use crate::settings::{entry_line, entry_more};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::switch::Switch;
@@ -28,7 +28,7 @@ pub const FEATURE: Feature = Feature {
     deeds: &[("computer", "Computer use, on or off in this chat", "", Luma::computer_turn)],
     in_box: Some(Luma::computer_button),
     over_box: Some(Luma::computer_strip),
-    settings: Some(("Computer", Luma::computer_settings)),
+    settings: &[(crate::settings::Part::Computer, Luma::computer_settings)],
     ..BARE
 };
 
@@ -252,6 +252,7 @@ impl Luma {
             keyed(part(name, name, (set.own, set.own && set.account) == to)).on_click(cx.listener(move |this, _, window, cx| this.computer_change(|set| (set.own, set.account) = to, window, cx)))
         }));
         let account = set.own && set.account;
+        let short = if account { "On its own screen, in a Windows account of its own." } else if set.own { "On a desktop that nobody sees." } else { "In the windows you have open, in the background." };
         let about = if account { "It has a screen, a mouse and a keyboard of its own, and you keep yours. All kinds of apps work there. It cannot open your files, and is signed in nowhere until you do that there." } else if set.own { "It opens apps on a desktop that nobody sees and leaves yours alone. There is nothing to set up. They run as you, with your files. Its browser is a fresh one, without your sign-ins. Drawing and some store apps, such as Calculator, do not work there." } else { "It works in the background in the windows that you have open. Some apps do not go along with that." };
         let apps = set.apps().into_iter().enumerate().map(|(i, (app, now))| {
             let choice = segment().children([(Rule::Ask, "Ask"), (Rule::Always, "Always"), (Rule::Never, "Never")].map(|(rule, name)| {
@@ -262,12 +263,11 @@ impl Luma {
         }).collect::<Vec<_>>();
         let block = row().gap_2().child(div().w(px(210.)).child(Input::new(&self.parts.computer.block).small())).child(button("desk-block", "Block").outline().on_click(cx.listener(|this, _, window, cx| this.computer_block(window, cx))));
         let page = col()
-            .child(opening("Computer", "A model can use the apps on this PC. You switch that on in each chat, with the button beside the message box."))
-            .child(entry_line("Where it works", about, place))
+            .child(entry_more("Where it works", short, about, place).border_t_0())
             .children(account.then(|| self.account_line(cx)))
-            .child(entry_line("Ask about each app", "Before a model sees or uses an app, you say yes, once in each chat or for good. If this is off, it may use every app that is not blocked.", self.computer_switch("desk-ask", set.ask, |set, on| set.ask = on, cx)))
-            .when(!set.own, |d| d.child(entry_line("May borrow my mouse", "Where an app does not go along in the background, it takes the mouse and keyboard for a moment, once you have not used them for a few seconds.", self.computer_switch("desk-borrow", set.borrow, |set, on| set.borrow = on, cx))))
-            .child(entry_line("Apps", "Never means that no model gets this app. Password managers, sign-in windows of Windows and Luma itself are always left out. So are terminals, except with Full access.", block))
+            .child(entry_more("Ask about each app", "You say yes before a model sees or uses one.", "Once in each chat, or for good. If this is off, it may use every app that is not blocked.", self.computer_switch("desk-ask", set.ask, |set, on| set.ask = on, cx)))
+            .when(!set.own, |d| d.child(entry_more("Borrow my mouse", "For apps that do not work in the background.", "It takes the mouse and keyboard for a moment, once you have not used them for a few seconds.", self.computer_switch("desk-borrow", set.borrow, |set, on| set.borrow = on, cx))))
+            .child(entry_more("Apps", "Block the ones no model should touch.", "Password managers, sign-in windows of Windows and Luma itself are always blocked. So are terminals, except with Full access.", block))
             .children(apps);
         Some(page.into_any_element())
     }

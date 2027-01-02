@@ -819,3 +819,13 @@ test("chat: a table under an answer shows its first rows, and the rest on a tap"
   await chat(phone, [{ me: "List", reply: "Done.", made: [table] }]);
   assert.match(phone.find("div.made-table")[0].textContent, /Sizes[^]*Name[^]*Show all 20 rows/); assert.equal(phone.find("div.mades").length, 0);
 });
+
+test("instructions are written for some models, and kept until they are saved", async () => {
+  const phone = await page(); phone.pc.said["chat.models"] = { groups: [{ name: "Plan", models: [{ id: "a/one", name: "one", title: "One" }, { id: "a/two", name: "two", title: "Two" }] }, { name: "Key", models: [{ id: "b/one", name: "one", title: "One" }] }] };
+  phone.run(`open("instruct-one", { id: "" })`); await phone.calm();
+  phone.type("textarea.paper", "Be brief"); await phone.press("Save"); assert.ok(!phone.sent.some(([, one]) => one.do === "instruct.save"));
+  await phone.press("Models"); await phone.calm(); assert.equal(phone.find("button.row").filter(b => b.named["aria-pressed"]).length, 2);
+  await phone.find("button.row").find(b => b.named["aria-pressed"] && b.textContent.includes("two")).click(); phone.run("shut()"); await phone.calm();
+  assert.equal(phone.run("unsaved.size"), 1); await phone.press("Save");
+  const [, sent] = phone.sent.find(([, one]) => one.do === "instruct.save"); assert.deepEqual([sent.text, [...sent.models], sent.id], ["Be brief", ["a/two"], ""]); assert.equal(phone.run("unsaved.size"), 0);
+});

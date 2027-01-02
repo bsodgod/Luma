@@ -12,7 +12,7 @@ use crate::features::{BARE, Feature};
 use crate::keep::Kept;
 use crate::keys::{SHORTCUTS, key_of};
 use crate::look::*;
-use crate::settings::entry_line;
+use crate::settings::{entry_line, entry_more};
 use crate::share::is_key;
 use futures::StreamExt as _;
 use gpui_kit::component::button::ButtonVariants as _;
@@ -32,7 +32,7 @@ pub const FEATURE: Feature = Feature {
     closes: Some(Luma::keep_quick_draft),
     loses: Some(|this, cx| this.quick_text(cx).is_some_and(|text| secret(&text)).then(|| "The text in the small box looks like it has a key in it, so Luma does not write it down.".into())),
     deeds: &[("small-box", "Ask in the small box", "", Luma::open_small_box)],
-    settings: Some(("Shortcuts", |this, cx| Some(this.quick_settings(cx).into_any_element()))),
+    settings: &[(crate::settings::Part::Shortcuts, |this, cx| Some(this.quick_settings(cx).into_any_element()))],
     ..BARE
 };
 
@@ -292,8 +292,8 @@ impl Luma {
         let on = quick.kept.now.on;
         let switch = Switch::new("quick-on").checked(on).on_click(cx.listener(|this, on: &bool, window, cx| this.switch_quick(*on, window, cx)));
         let page = col()
-            .child(heading("From any program", "A small box opens over what you work in. Ask, and go on with your work.", div()))
-            .child(entry_line("Open a box with a key", "While this is on, other programs do not get these keys. Luma hears of no other key.", switch));
+            .child(heading("In other programs", "A small box opens over what you work in.", div()))
+            .child(entry_more("Ask from anywhere", "Press a key, ask, and go on with your work.", "While this is on, other programs do not get these keys. Luma hears of no other key.", switch));
         if !on {
             return page;
         }

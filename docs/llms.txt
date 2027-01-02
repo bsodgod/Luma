@@ -1,0 +1,59 @@
+# Luma
+
+> Luma is a Windows app in which you chat with AI models about the folders on your PC, and let several of them work together.
+
+## Start here
+
+- [Luma documentation](pages/index.md): Luma is a Windows app in which you chat with AI models about the folders on your PC, and let several of them work together.
+- [Install Luma](pages/install.md): Put Luma on your PC and get the programs it needs. Plan about ten minutes; most of it is waiting.
+- [Sign in to a model](pages/sign-in.md): Connect Luma to a plan you already pay for, or to an API key.
+- [Your first chat](pages/first-chat.md): Ask a model about a folder on your PC, and let it change something small.
+- [Words you will meet](pages/words.md): The few words that Luma uses for its parts, each in a line or two.
+
+## Chats
+
+- [Write, add pictures and steer](pages/writing.md): What you can do in a chat besides typing a question.
+- [Choose what a model may do](pages/access.md): Each chat is set to Read only, Ask, or Full access. New chats start with Ask.
+- [See and undo changes](pages/changes.md): After every answer you see which files changed, and you can put them back.
+- [Get better answers](pages/better-answers.md): See a plan before the work, ask several models at once, or have another model check the result.
+- [When a chat gets long](pages/long-chats.md): Models read the whole chat each time. Make room when it gets slow or forgetful.
+
+## Let it work for you
+
+- [Several models on one goal](pages/swarms.md): In a swarm, a lead model splits your goal into parts, and several agents work on them at the same time.
+- [Everything that waits for you](pages/needs-you.md): One page with all questions, results and failures of all your folders.
+- [Jobs at a set time](pages/jobs.md): Have a message sent or a swarm started every morning, at night, or when a file changes.
+- [The same task for many things](pages/long-lists.md): Give Luma a list of up to 5,000 files, names or rows, and one task. Many agents fill in a table.
+- [One chat that runs others](pages/chief.md): A chief splits work between chats and swarms in your folders, and brings you their results.
+
+## Teach it
+
+- [Instructions for every model](pages/instructions.md): Tell Luma once how you want your answers, and every model hears it.
+- [What Luma remembers](pages/memory.md): A new chat already knows what earlier ones found out about the folder.
+- [Skills and recipes](pages/skills.md): A skill teaches models how to do one kind of task. A recipe is a message you use again and again.
+- [Give models more tools](pages/mcp.md): MCP servers connect models to other programs and services, such as GitHub, a database or a browser.
+
+## Use it elsewhere
+
+- [Luma on your phone](pages/phone.md): Read, write and answer from your phone, while the work runs on your PC.
+- [Ask from any program](pages/anywhere.md): Open a small box over whatever you do, talk instead of typing, or send a file from Explorer.
+- [Let a model use your apps](pages/computer-use.md): A model can see and click in the programs on your PC, in chats where you turn it on.
+
+## Models and cost
+
+- [Plans and API keys](pages/plans-and-keys.md): What your chats cost, how much of a plan is left, and how to make sure a key is never used.
+- [Which model does what](pages/routes.md): Luma picks a fitting model for each kind of task. You can change that, and need not.
+- [When a model says no](pages/refusals.md): Sometimes a model turns a request down. Luma keeps a list, and never hands it to another model.
+
+## Security work
+
+- [Read programs without their source](pages/reversing.md): Look into a program with IDA, Ghidra or Binary Ninja, and ask a model what its functions do.
+- [Test your own site for weak spots](pages/artex.md): Artex is a free program whose agents look for security holes in websites and servers. Luma sets it up and runs it.
+
+## Look something up
+
+- [Settings, part by part](pages/settings.md): Where to find what. Nothing here has to be set; Luma works as it comes.
+- [Shortcuts](pages/shortcuts.md): The keys worth knowing. All but the last few can be changed in Settings, Shortcuts.
+- [Your data](pages/your-data.md): What stays on your PC, what leaves it, and how to delete it.
+- [Update or remove Luma](pages/update.md): Get a newer version with one press, or take Luma off your PC.
+- [When something does not work](pages/problems.md): The usual troubles and what helps. Luma names most of them itself, in a line at the top.

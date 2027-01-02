@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One chat that runs others | Luma documentation</title>
+<meta name="description" content="A chief splits work between chats and swarms in your folders, and brings you their results.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="site.css">
+<script src="first.js"></script>
+</head>
+<body>
+<a class="skip" href="#text">Skip to the text</a>
+<header>
+<button type="button" id="menu" aria-expanded="false" aria-controls="pages">Menu</button>
+<a class="name" href="index.html"><svg class="wisp" viewBox="26 38 484 484" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M383.5 140.9 C461.4 144.5 505 197.6 501.6 269.5 C497.5 358.4 420.4 423.9 318.5 419.2 C262.5 416.6 204.7 367.7 53.9 404.8 Q30.7 407.8 48.2 396.6 C116.1 357.7 171.6 327.5 206 276.8 C163.2 271.8 109.9 254.2 84.9 233.6 Q76.1 227.2 89.2 225.8 C216.3 227.6 276.6 135.9 383.5 140.9Z M395.3 247.5 C391.4 267.8 376 282 360.8 279.1 C345.6 276.3 336.4 257.4 340.2 237.1 C344.1 216.7 359.5 202.6 374.7 205.4 C389.9 208.3 399.1 227.1 395.3 247.5Z M464.3 214.7 C468.8 233.8 462.9 251.5 451.1 254.3 C439.3 257.1 426 243.9 421.5 224.8 C417 205.7 422.9 188 434.7 185.2 C446.5 182.4 459.8 195.6 464.3 214.7Z"/></svg>Luma <span>docs</span></a>
+<button type="button" id="find"><span>Search</span><kbd>Ctrl K</kbd></button>
+<button type="button" id="light" aria-label="Switch between light and dark"></button>
+<a class="get" href="https://github.com/bsodgod/Luma/releases/latest">Download</a>
+</header>
+<div class="sides">
+<nav id="pages" aria-label="Pages"><section><h2>Start here</h2><ul><li><a href="index.html">Welcome</a></li><li><a href="install.html">Install Luma</a></li><li><a href="sign-in.html">Sign in</a></li><li><a href="first-chat.html">Your first chat</a></li><li><a href="words.html">Words you will meet</a></li></ul></section>
+<section><h2>Chats</h2><ul><li><a href="writing.html">Write, add pictures and steer</a></li><li><a href="access.html">What a model may do</a></li><li><a href="changes.html">See and undo changes</a></li><li><a href="better-answers.html">Get better answers</a></li><li><a href="long-chats.html">When a chat gets long</a></li></ul></section>
+<section><h2>Let it work for you</h2><ul><li><a href="swarms.html">Swarms</a></li><li><a href="needs-you.html">Needs you</a></li><li><a href="jobs.html">Jobs</a></li><li><a href="long-lists.html">Long list</a></li><li><a href="chief.html" aria-current="page">Chief</a></li></ul></section>
+<section><h2>Teach it</h2><ul><li><a href="instructions.html">Instructions</a></li><li><a href="memory.html">Memory and Vault</a></li><li><a href="skills.html">Skills and recipes</a></li><li><a href="mcp.html">MCP servers</a></li></ul></section>
+<section><h2>Use it elsewhere</h2><ul><li><a href="phone.html">Phone</a></li><li><a href="anywhere.html">Ask from any program</a></li><li><a href="computer-use.html">Computer use</a></li></ul></section>
+<section><h2>Models and cost</h2><ul><li><a href="plans-and-keys.html">Plans and API keys</a></li><li><a href="routes.html">Routing</a></li><li><a href="refusals.html">Refusals</a></li></ul></section>
+<section><h2>Security work</h2><ul><li><a href="reversing.html">Reversing</a></li><li><a href="artex.html">Artex</a></li></ul></section>
+<section><h2>Look something up</h2><ul><li><a href="settings.html">Settings</a></li><li><a href="shortcuts.html">Shortcuts</a></li><li><a href="your-data.html">Your data</a></li><li><a href="update.html">Update or remove Luma</a></li><li><a href="problems.html">Problems</a></li></ul></section></nav>
+<main id="text">
+<article>
+<h1>One chat that runs others</h1>
+<p class="about">A chief splits work between chats and swarms in your folders, and brings you their results.</p>
+
+<p>Take it for work across several folders. Within one folder, a <a href="swarms.html">swarm</a> is simpler.</p>
+<ol><li>Press <strong>+ New chat</strong> and turn on the Chief sign in the message box.</li>
+<li>Say what you want, and in which folders.</li>
+<li>The chief asks before it starts something, and shows the whole task. Press <strong>Approve</strong> if it fits.</li></ol>
+<p>What it started stands beside the chat, each with its own stop button. Questions from those chats come to you, never to the chief.</p>
+<p>It works within limits: at most 6 chats at once, 20 before you have to write again, and it starts nothing new once 80 % of a plan is used.</p>
+<p class="more">Every detail is in the guide: <a href="https://github.com/bsodgod/Luma/blob/main/standalone/window/README.md#chief">Chief</a>.</p>
+</article>
+<div class="near"><a class="before" href="long-lists.html"><span>Before</span>The same task for many things</a><a class="next" href="instructions.html"><span>Next</span>Instructions for every model</a></div>
+<footer><p>Something wrong or missing here? <a href="https://github.com/bsodgod/Luma/issues">Tell us on GitHub</a>.</p></footer>
+</main>
+
+</div>
+<dialog id="search" aria-label="Search"><form method="dialog"><input type="search" placeholder="What are you looking for?" aria-label="What are you looking for?" autocomplete="off" spellcheck="false"><button>Close</button></form><ol></ol><p></p></dialog>
+<script src="find.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

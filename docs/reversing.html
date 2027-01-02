@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read programs without their source | Luma documentation</title>
+<meta name="description" content="Look into a program with IDA, Ghidra or Binary Ninja, and ask a model what its functions do.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="site.css">
+<script src="first.js"></script>
+</head>
+<body>
+<a class="skip" href="#text">Skip to the text</a>
+<header>
+<button type="button" id="menu" aria-expanded="false" aria-controls="pages">Menu</button>
+<a class="name" href="index.html"><svg class="wisp" viewBox="26 38 484 484" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M383.5 140.9 C461.4 144.5 505 197.6 501.6 269.5 C497.5 358.4 420.4 423.9 318.5 419.2 C262.5 416.6 204.7 367.7 53.9 404.8 Q30.7 407.8 48.2 396.6 C116.1 357.7 171.6 327.5 206 276.8 C163.2 271.8 109.9 254.2 84.9 233.6 Q76.1 227.2 89.2 225.8 C216.3 227.6 276.6 135.9 383.5 140.9Z M395.3 247.5 C391.4 267.8 376 282 360.8 279.1 C345.6 276.3 336.4 257.4 340.2 237.1 C344.1 216.7 359.5 202.6 374.7 205.4 C389.9 208.3 399.1 227.1 395.3 247.5Z M464.3 214.7 C468.8 233.8 462.9 251.5 451.1 254.3 C439.3 257.1 426 243.9 421.5 224.8 C417 205.7 422.9 188 434.7 185.2 C446.5 182.4 459.8 195.6 464.3 214.7Z"/></svg>Luma <span>docs</span></a>
+<button type="button" id="find"><span>Search</span><kbd>Ctrl K</kbd></button>
+<button type="button" id="light" aria-label="Switch between light and dark"></button>
+<a class="get" href="https://github.com/bsodgod/Luma/releases/latest">Download</a>
+</header>
+<div class="sides">
+<nav id="pages" aria-label="Pages"><section><h2>Start here</h2><ul><li><a href="index.html">Welcome</a></li><li><a href="install.html">Install Luma</a></li><li><a href="sign-in.html">Sign in</a></li><li><a href="first-chat.html">Your first chat</a></li><li><a href="words.html">Words you will meet</a></li></ul></section>
+<section><h2>Chats</h2><ul><li><a href="writing.html">Write, add pictures and steer</a></li><li><a href="access.html">What a model may do</a></li><li><a href="changes.html">See and undo changes</a></li><li><a href="better-answers.html">Get better answers</a></li><li><a href="long-chats.html">When a chat gets long</a></li></ul></section>
+<section><h2>Let it work for you</h2><ul><li><a href="swarms.html">Swarms</a></li><li><a href="needs-you.html">Needs you</a></li><li><a href="jobs.html">Jobs</a></li><li><a href="long-lists.html">Long list</a></li><li><a href="chief.html">Chief</a></li></ul></section>
+<section><h2>Teach it</h2><ul><li><a href="instructions.html">Instructions</a></li><li><a href="memory.html">Memory and Vault</a></li><li><a href="skills.html">Skills and recipes</a></li><li><a href="mcp.html">MCP servers</a></li></ul></section>
+<section><h2>Use it elsewhere</h2><ul><li><a href="phone.html">Phone</a></li><li><a href="anywhere.html">Ask from any program</a></li><li><a href="computer-use.html">Computer use</a></li></ul></section>
+<section><h2>Models and cost</h2><ul><li><a href="plans-and-keys.html">Plans and API keys</a></li><li><a href="routes.html">Routing</a></li><li><a href="refusals.html">Refusals</a></li></ul></section>
+<section><h2>Security work</h2><ul><li><a href="reversing.html" aria-current="page">Reversing</a></li><li><a href="artex.html">Artex</a></li></ul></section>
+<section><h2>Look something up</h2><ul><li><a href="settings.html">Settings</a></li><li><a href="shortcuts.html">Shortcuts</a></li><li><a href="your-data.html">Your data</a></li><li><a href="update.html">Update or remove Luma</a></li><li><a href="problems.html">Problems</a></li></ul></section></nav>
+<main id="text">
+<article>
+<h1>Read programs without their source</h1>
+<p class="about">Look into a program with IDA, Ghidra or Binary Ninja, and ask a model what its functions do.</p>
+
+<p>Open <strong>Reversing</strong> on the left. It has four tabs.</p>
+<div class="table"><table><thead><tr><th>Tab</th><th>What it is for</th></tr></thead><tbody><tr><td>Code</td><td>Read functions in Luma, as pseudocode or assembly, and ask about what is on screen</td></tr>
+<tr><td>Disassembler</td><td>Start an agent on a program in the open folder</td></tr>
+<tr><td>Findings</td><td>What models found out, as a guess until you or another model checks it</td></tr>
+<tr><td>IDA changes</td><td>What agents renamed or commented in IDA, with <strong>Take back…</strong></td></tr></tbody></table></div>
+<h2 id="read-a-program"><a href="#read-a-program">Read a program</a></h2>
+<ol><li>Open <strong>Code</strong> and pick a program or an IDA database. It needs IDA Pro 9.0 or newer on your PC.</li>
+<li>Search for a function, or press <kbd>G</kbd> and type an address.</li>
+<li>Press <kbd>X</kbd> on a name to see who uses it, and <kbd>Esc</kbd> to go back.</li>
+<li>Press <strong>Ask</strong> and write your question. The model gets the function you look at.</li></ol>
+<p>This only reads. Nothing in your database changes.</p>
+<h2 id="work-with-ida-side-by-side"><a href="#work-with-ida-side-by-side">Work with IDA side by side</a></h2>
+<p>Settings, Other programs, <strong>IDA</strong> installs a small plugin. Start IDA again once. Then:</p>
+<ul><li>addresses in answers are links that open in your IDA window</li>
+<li>a right click in IDA has &quot;Ask Luma about this function&quot;</li>
+<li><code>@ida</code> in a message stands for the place where your cursor is</li></ul>
+<p>To put names from Luma into IDA, install the second plugin there, <strong>Put names into IDA</strong>. You see each name before it is written.</p>
+<aside class="tip"><strong>Good to know</strong><p>Make a copy of a database before agents change it. Luma can take back names, comments and patched bytes, but not everything.</p></aside>
+<p class="more">Every detail is in the guide: <a href="https://github.com/bsodgod/Luma/blob/main/standalone/window/README.md#disassembler">Disassembler</a>, <a href="https://github.com/bsodgod/Luma/blob/main/standalone/window/README.md#code">Code</a>, <a href="https://github.com/bsodgod/Luma/blob/main/standalone/window/README.md#findings">Findings</a>, <a href="https://github.com/bsodgod/Luma/blob/main/standalone/window/README.md#ida-changes">IDA changes</a>, <a href="https://github.com/bsodgod/Luma/blob/main/standalone/window/README.md#put-into-ida">Put into IDA</a>, <a href="https://github.com/bsodgod/Luma/blob/main/standalone/window/README.md#show-in-ida">Show in IDA</a>.</p>
+</article>
+<div class="near"><a class="before" href="refusals.html"><span>Before</span>When a model says no</a><a class="next" href="artex.html"><span>Next</span>Test your own site for weak spots</a></div>
+<footer><p>Something wrong or missing here? <a href="https://github.com/bsodgod/Luma/issues">Tell us on GitHub</a>.</p></footer>
+</main>
+<nav class="here" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#read-a-program">Read a program</a></li><li><a href="#work-with-ida-side-by-side">Work with IDA side by side</a></li></ul></nav>
+</div>
+<dialog id="search" aria-label="Search"><form method="dialog"><input type="search" placeholder="What are you looking for?" aria-label="What are you looking for?" autocomplete="off" spellcheck="false"><button>Close</button></form><ol></ol><p></p></dialog>
+<script src="find.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

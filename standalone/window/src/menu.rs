@@ -107,7 +107,7 @@ impl Luma {
                 Some(more) => more(this, rows).line(),
                 None => rows,
             },
-            Page::Settings if this.settings.on_share() => this.share_menu(this.settings_menu(rows)).line(),
+            Page::Settings if this.settings.on(crate::settings::Part::Share) => this.share_menu(this.settings_menu(rows)).line(),
             Page::Settings => this.settings_menu(rows).line(),
             Page::Disassembler => this.disasm_menu(rows).line(),
         };

@@ -8,7 +8,7 @@ use crate::board::{WIDTH, first_line, place};
 use crate::chat::Chat;
 use crate::dialog::{body, foot, once};
 use crate::look::*;
-use crate::settings::entry_line;
+use crate::settings::entry_more;
 use crate::squad::{Got, Hears, Member, Phase, Said, Squad, State};
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -336,7 +336,7 @@ impl Luma {
             }
             cx.notify();
         }));
-        Some(entry_line("Notes between agents", "The agents of a new swarm can leave short facts for each other while they work. You can read them too.", switch).into_any_element())
+        Some(entry_more("Notes between agents", "They leave short facts for each other while they work.", "You can read them too. It counts for new swarms.", switch).into_any_element())
     }
 }
 

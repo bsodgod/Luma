@@ -6,7 +6,7 @@ use crate::look::*;
 use crate::mcps::{HIDDEN, looks_like_key, mask_args, mask_url};
 use crate::menu::Rows;
 use crate::notes::thousands;
-use crate::settings::told;
+use crate::settings::{entry_line, entry_more, group, told};
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
 use gpui_kit::component::switch::Switch;
@@ -481,20 +481,15 @@ impl Luma {
     }
 
     pub fn share_page(&self, cx: &mut Context<Self>) -> Div {
-        let kept = |row: Div| row.border_b_1().border_color(rgb(LINE)).px_1();
-        let export = button("export", "Export JSON").primary().on_click(cx.listener(|this, _, window, cx| this.export_config(window, cx)));
-        let import = button("import-json", "Import JSON").outline().on_click(cx.listener(|this, _, window, cx| this.import_config(window, cx)));
-        let version = format!("Version {}{} · ", env!("CARGO_PKG_VERSION"), if self.loaded { format!(" with core {}", self.state.version) } else { String::new() });
+        let export = button("export", "Export…").outline().on_click(cx.listener(|this, _, window, cx| this.export_config(window, cx)));
+        let import = button("import-json", "Import…").outline().on_click(cx.listener(|this, _, window, cx| this.import_config(window, cx)));
         col()
-            .child(section("Routes and MCP servers", div()).pt_0())
-            .child(kept(setting("Export configuration JSON", "Share category routes, settings, notes and MCP templates. Known forms of keys, emails and paths are blanked; notes are cut at 4,000 characters.", export)))
-            .child(kept(setting("Import configuration JSON", "Paste a friend's routing & MCP JSON without touching your own accounts or secrets. You see what changes first.", import)))
-            .child(section("Recipes", div()))
-            .children(self.recipes_shared(cx).map(kept))
-            .child(section("Old chats", div()))
-            .children(self.old_part(cx).into_iter().map(kept))
-            .child(section("About", div()))
-            .child(kept(setting("Luma", format!("{version}Made by bsodgod · MIT license"), div())))
+            .children(self.old_part(cx).into_iter().enumerate().map(|(i, line)| line.when(i > 0, |d| d.border_t_1().border_color(rgb(LINE)))))
+            .child(self.import_line(cx))
+            .child(group("With a friend", "Your sign-ins and keys never go along."))
+            .child(entry_more("Share your setup", "Routes, settings, notes and MCP servers, as one text.", "Known forms of keys, emails and paths are blanked. Notes are cut at 4,000 characters.", export).border_t_0())
+            .child(entry_line("Take in a setup", "Paste what a friend sent you. You see what changes first.", import))
+            .children(self.recipes_shared(cx))
     }
 
     pub fn share_form(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -547,7 +542,7 @@ impl Luma {
         };
         let body = body("import-form")
             .child(field("Paste JSON", Textarea::new(&import.text).font_family(MONO).text_size(px(11.5)).bg(rgb(INSET))))
-            .child(col().flex_none().child(setting("Replace existing custom routes", "Removes your own routes that the file does not bring.", replace)).child(setting("Also change settings", "Such as what an agent may do at most.", settings)).child(setting("Also import notes", "A note with the same id gets the file's title, text and kind of task.", notes)))
+            .child(col().flex_none().child(setting("Replace existing custom routes", "Removes your own routes that the file does not bring.", replace)).child(setting("Also change settings", "Such as what agents in the background may do.", settings)).child(setting("Also import notes", "A note with the same id gets the file's title, text and kind of task.", notes)))
             .child(field("What this changes", col().gap_1().children(lines)));
         let ready = matches!(&read, Some(Ok((_, changes))) if !changes.is_empty()) && !import.sending;
         let go = button("apply-import", if import.sending { "Importing…" } else { "Apply import" }).primary().disabled(!ready).on_click(cx.listener(|this, _, window, cx| this.apply_import(window, cx)));
@@ -557,7 +552,7 @@ impl Luma {
 
     /// What a right click anywhere on the page offers.
     pub fn share_menu(&self, rows: Rows) -> Rows {
-        rows.add("Export JSON", |this, window, cx| this.export_config(window, cx)).add("Import JSON", |this, window, cx| this.import_config(window, cx))
+        rows.add("Share your setup…", |this, window, cx| this.export_config(window, cx)).add("Take in a setup…", |this, window, cx| this.import_config(window, cx))
     }
 }
 
@@ -648,7 +643,7 @@ mod tests {
         assert_eq!(off[3..], ["Settings stay as they are (1 differ in the file).", "Notes are left out (1 in the file)."]);
         let on = lines(true, true, true);
         assert!(on.contains(&"Removes your routes that the file does not bring: Old".into()));
-        assert!(on.contains(&"Changes settings: What an agent may do at most: Everything → Read and change files".into()));
+        assert!(on.contains(&"Changes settings: Agents in the background: Everything → Read and change files".into()));
         assert!(on.contains(&"Changes your note \"N\": its text has 5 characters instead of 13.".into()));
         let note = |title: &str, scope: &str, text: &str| {
             let file = json!({ "format": super::FORMAT, "categories": {}, "notes": [{ "id": "n", "title": title, "scope": scope, "content": text }] });
@@ -666,7 +661,7 @@ mod tests {
         assert_eq!(preview(&wide, &narrow, false, false, true).unwrap()[0].text, "Changes your note \"N\": it is for everything instead of coding only.");
         // An answer that this Luma does not know is not taken, and neither is such a setting.
         let odd = json!({ "format": super::FORMAT, "categories": {}, "settings": { "defaultPermissionMode": "Read-only" } });
-        assert!(preview(&odd, &now, false, true, false).is_err_and(|why| why.contains("\"What an agent may do at most\" that Luma does not know: \"Read-only\"")));
+        assert!(preview(&odd, &now, false, true, false).is_err_and(|why| why.contains("\"Agents in the background\" that Luma does not know: \"Read-only\"")));
         assert!(preview(&odd, &now, false, false, false).unwrap().is_empty());
         let strange = json!({ "format": super::FORMAT, "categories": {}, "settings": { "other": 1 } });
         let now = Now { export: &json!({ "settings": { "other": 2 } }), routes: vec![], notes: vec![], mcps: vec![] };

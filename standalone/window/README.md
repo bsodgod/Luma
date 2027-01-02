@@ -26,7 +26,7 @@ Luma is under the [MIT license](../../LICENSE). It grew out of a project by Ice 
 - **Other ways in:** [From your phone](#from-your-phone),
   [Ask from any program](#ask-from-any-program),
   [Talking instead of typing](#talking-instead-of-typing),
-  [Doors: starting chats from elsewhere](#doors-starting-chats-from-elsewhere),
+  [Starting chats from other programs](#starting-chats-from-other-programs),
   [Old chats from other programs](#old-chats-from-other-programs), [Share](#share),
   [Shortcuts](#shortcuts)
 - **Your data:** [Where your data is](#where-your-data-is), [Update](#update),
@@ -52,7 +52,7 @@ Unpack the zip and follow `START.txt` in it. Skip "What you need" and "Install",
 
 ### Updating
 
-If there is a newer release, "Relaunch to update" stands at the bottom left, above Luma's version. A
+If there is a newer release, "Relaunch to update" stands at the bottom left, above "Documentation". A
 press loads it from GitHub, ends Luma, puts the new version in the place of the old one and starts
 it. If something is still at work or not saved, Luma asks before it ends.
 
@@ -60,8 +60,8 @@ it. If something is still at work or not saved, Luma asks before it ends.
   loading, the check or the exchange fails, the old version stays and Luma says why.
 - Only what comes with Luma is replaced. Other files in the folder stay.
 - Luma asks GitHub at the start and every hour whether there is a newer one. GitHub sees your
-  internet address, and nothing else about you. To switch it off: Settings, "Notices and power",
-  "Look for a newer Luma". To look at once: "Check now" below it, or Ctrl+K, "Look for a newer Luma".
+  internet address, and nothing else about you. To switch it off: Settings, "Updates and about",
+  "Look for updates". To look at once: "Check now" below it, or Ctrl+K, "Look for a newer Luma".
 - Luma has to be allowed to write in its own folder. In `C:\Program Files` it is not.
 
 Luma 0.3.0 and older do not have the button. **By hand** it goes like this: quit Luma first: Ctrl+K, type `quit`, Enter. Closing the window is not enough. Then copy the new
@@ -128,8 +128,8 @@ swarms and lists are at work or wait for you; it turns amber when one needs your
 new chat, or ends Luma with "Quit Luma", which is also in the list that Ctrl+K opens.
 
 To have the sign always in sight, drag it from behind the arrow onto the taskbar. If you want
-closing to end Luma, switch off "Keep running when the window is closed" in Settings, under
-"Notices and power". Out of sight Luma takes about 140 MB of memory. Each open chat takes more on
+closing to end Luma, switch off "Keep running in the background" in Settings, under
+"General". Out of sight Luma takes about 140 MB of memory. Each open chat takes more on
 top, see "Agents at once" under "A swarm in hand". Quitting gives that back.
 
 Before Luma ends, it names what would stop or be lost, such as a chat at work or a form you did not
@@ -137,8 +137,8 @@ save, and asks. The goal of a new swarm that you did not start yet goes without 
 wrote in a chat is kept, see "After a restart".
 
 Windows tells you when a chat needs you and you are not looking at it. The notice goes away when the
-question is answered, and when you quit Luma. "Show what is asked in the notice", under "Notices
-and power", puts the question in it, and lets you allow or deny a short command right there. It is
+question is answered, and when you quit Luma. "Show the question in the notification", in
+Settings under "General", puts the question in it, and lets you allow or deny a short command right there. It is
 off at first, because anyone who sees your screen can read it.
 
 ## Writing to a model
@@ -356,7 +356,7 @@ commands again in that chat.
 
 If several chats ask the same thing, "Approve all" answers them together.
 
-Settings, Agents, "What runs unasked" shows how many tools only look and lists what you approved for
+Settings, Permissions shows how many tools only look and lists what you approved for
 good. "Remove" takes an approval back. If Luma cannot read its list (`permits.json`), it says so
 and asks about everything again.
 
@@ -403,7 +403,7 @@ A model can see and use the apps on your PC. It is off until you press the point
 message box, for that chat only. A chat that only reads or plans does not have it, and neither do
 agents, swarms and jobs. **What the model sees of an app goes to its maker**, as text and pictures.
 
-- **It asks about each app**, once in each chat or for good. Settings, Computer has the list, and a
+- **It asks about each app**, once in each chat or for good. Settings, Computer use has the list, and a
   switch that turns the questions off. "Never" keeps an app from every model.
 - **Some things it never gets:** password managers, sign-in windows of Windows, and Luma itself.
   Terminals only with Full access, because typing there is running commands. Until an app is used,
@@ -413,10 +413,10 @@ agents, swarms and jobs. **What the model sees of an app goes to its maker**, as
 - What an app shows can hold words that are meant for the model. It is told to ask you before it
   sends, buys, deletes or publishes something, but no such rule always holds. Watch what matters.
 
-Where it works is your choice in Settings, Computer:
+Where it works is your choice in Settings, Computer use:
 
 - **My desktop.** It works in the background, in the windows you have open. Some apps do not take
-  that, and the model says so. With "May borrow my mouse" it then takes the mouse and keyboard for a
+  that, and the model says so. With "Borrow my mouse" it then takes the mouse and keyboard for a
   moment, once you have not used them for a few seconds. Esc stops that.
 - **Invisible desktop.** Apps open on an invisible desktop that Luma makes within your sign-in, so there
   is nothing to set up: no password, no administrator, no download. Your windows, mouse and keyboard
@@ -757,6 +757,7 @@ message, so that you need not say them again, such as "Answer in German" or "Kee
 - A change counts from your next message, also in open chats and after you switch the model.
 - Helpers and the agents of swarms get them too, unless you switch that off there. Luma's own small
   helpers, such as the one that checks a plugin, never do.
+- On your phone they are under More, Instructions: read, write, switch and delete them there too.
 - They cannot loosen what a model may do: Luma still asks you, and still keeps your keys closed.
 
 Each message carries them, so a long text uses more of your plan. Do not put passwords in.
@@ -860,7 +861,7 @@ point at something harmless. "Nothing suspicious found" is no proof that a thing
 ### A model reads it first
 
 Before a thing is added, a model reads it and says what it really does. Pick the model beside
-**Add**, or in Settings under "Agents". You can also add without one. While you have picked none, a
+**Add**, or in Settings under "Permissions". You can also add without one. While you have picked none, a
 small, fast model on one of your plans reads, or if there is none, the one that a new chat on that
 plan starts with. A model that you pay by use never reads unless you pick it. If the model you
 picked is gone, or may cost something now and did not before, Luma says so and takes no other in
@@ -1117,11 +1118,11 @@ never takes up a skill.
 "+ Run agent" is Luma's own way: one agent on one route, no lead. "What it may do" in its form
 starts with reading and changing files; running commands has to be picked. Nobody is asked while it
 works, so whatever goes further is refused. The tools of its MCP servers do work without asking,
-unless you pick "Only read". The most there is to pick is set in Settings, Agents. Such a run is
-stopped after 10 minutes unless you change "Longest time" there, and what it changed until then
+unless you pick "Only read". The most there is to pick is set in Settings, Permissions. Such a run is
+stopped after 10 minutes unless you change "Time limit" under "Agents and swarms", and what it changed until then
 stays. Undo, the history and the IDA list do not cover it. The form says which model runs, who takes
 over if it fails, and who pays. One that is paid by use never takes over from a plan, and nobody
-does if you switch off "Use the fallback" in Settings or if the model refuses. It needs an open
+does if you switch off "Use the second model" in Settings or if the model refuses. It needs an open
 folder, and it thinks as hard as its route says unless you pick something else.
 
 ### When a plan cannot be used
@@ -1151,7 +1152,7 @@ its model, its card turns red and the swarm cannot start until you pick another 
 the swarm for good, and asks first.
 
 From the phone you can look at a plan, start or end it, plan again, keep the old plan, and change an
-agent's task and route. Swarms started through Doors, by a job or by a chief do not stop for this.
+agent's task and route. Swarms started from other programs, by a job or by a chief do not stop for this.
 
 ### When a swarm is interrupted
 
@@ -1168,7 +1169,7 @@ Swarm page and can go on any time. **End it** ends it for good, after a question
 - When a plan is used up, the other parts go on, and what waited for it begins 2 minutes after it
   is back. If nothing else can run, the swarm waits and says until when, if that is known. **Go on
   by itself then** has it go on 2 minutes after the plan is back, if that is within 24 hours, Luma
-  is open and the PC is awake, and at most twice. With "Stay awake" on, Luma keeps the PC awake for
+  is open and the PC is awake, and at most twice. With "Keep the PC awake" on, Luma keeps the PC awake for
   that. Or use the route's other model now; the button says "API key" if that costs extra. Chats can
   wait for their plan too, but forget it when you quit Luma.
 - If a model does not say when it is back, the swarm tries it again after 15, 30 and 60 minutes
@@ -1181,7 +1182,7 @@ Swarm page and can go on any time. **End it** ends it for good, after a question
   also if the refusal is only found after the swarm ended. If its words were no refusal, press
   "Not a refusal" under the answer, and the part counts as done. A lead that refuses to join the
   parts ends the swarm; what the agents did is still there.
-- **Settings, Agents, Keep for me** leaves 10, 20 or 40 % of each plan for you. Where Luma cannot
+- **Settings, Agents and swarms, Save some of my plan** leaves 10, 20 or 40 % of each plan for you. Where Luma cannot
   see how much is left, the swarm goes on and says so. **Use it anyway** gives a swarm your part of
   the plans it waits for, each only until that plan starts over.
 
@@ -1272,10 +1273,10 @@ While a swarm works you can still steer it.
 - When two agents that do not wait for each other change the same files, the swarm says so. **Tell
   both** lets them know about all of those files at once. If another agent changes such a file
   later, only that one is told. Changes made by commands are not seen.
-- **Notes between agents** (Settings, Agents; off by default) lets the agents of new swarms leave
+- **Notes between agents** (Settings, Agents and swarms; off by default) lets the agents of new swarms leave
   short facts for each other. The lead gets them at the end, and you can read them on the swarm's
   page.
-- **Agents at once** (Settings, Agents) says how many work at the same time, 24 at most. Each is an
+- **Agents at once** (Settings, Agents and swarms) says how many work at the same time, 24 at most. Each is an
   OMP of its own and takes about 400 MB of memory. An open chat takes as much or more. With **As
   many as fit** Luma keeps 4 GB free and runs at most 6 agents of one maker.
 
@@ -1463,7 +1464,7 @@ settings name. Any other that is paid by use stays out of it, and of any other t
 and a key, only the plan goes along. If you pick a model of an account that the chat did not have
 yet, Luma starts its OMP again. An account paid by use then stays with the chat until its OMP
 starts anew, also if you go back to a plan. Jobs in a chat of their own, long lists, a chief's
-chats, the members of a swarm and what comes in through Doors without "Models paid by use" get no account paid by use but
+chats, the members of a swarm and what comes in from other programs without "Models paid by use" get no account paid by use but
 their own.
 
 By itself Luma never puts a route on a key. "Mix GPT + Claude" does if you press it and have Claude
@@ -1672,7 +1673,7 @@ changes nothing but the book.
   newer one. "Show in IDA" goes to the place, see there.
 - **The checksum of the build** is what tells two builds apart for sure. If a model saves a finding
   without it, Luma adds that of the program which the chat works on in IDA, and tells the model. It
-  needs the plugin at "IDA" under Settings, Doors. If it could be more than one program, nothing is added.
+  needs the plugin at "IDA" under Settings, Other programs. If it could be more than one program, nothing is added.
 - **Keep as a finding...** in the menu of an answer fills in the form for you. **+ New finding**
   opens an empty one. If you click beside the form by mistake, what you typed is still there when
   you open it again, until you close Luma, which asks first.
@@ -1717,7 +1718,7 @@ a table (CSV). New changes show up after a few seconds.
 
 With Luma's plugin in IDA (see "Put into IDA"), Luma also knows what stood there before. An open
 change shows it above what was set. If you have the plugin from an older Luma, press Update
-under Settings, Doors, and start IDA again once.
+under Settings, Other programs, and start IDA again once.
 
 **Take back…** is at the top of the page IDA changes, on an open change, and in the menu of a chat. At
 the top it takes all that the page shows, so filter first: one chat, one agent, the last hour. A list
@@ -1745,7 +1746,7 @@ What a long list or your findings brought can go into the database that is open 
 what was found out as comments. "Put into IDA…" is in the menu of a list, under a finding, and under
 Files on the page Findings. No model takes part.
 
-Luma needs a small plugin in IDA for this. Install it in the dialog or under Settings, Doors, then
+Luma needs a small plugin in IDA for this. Install it in the dialog or under Settings, Other programs, then
 start IDA again once. It sets only what you ticked, runs nothing else, and never saves.
 
 - **You see each place first:** what it is called now, what it will be called, and why. What you
@@ -1771,7 +1772,7 @@ start IDA again once. It sets only what you ticked, runs nothing else, and never
 
 Addresses and names of functions are links in answers that are done and in the texts of findings.
 Findings, IDA changes and rows of long lists have a button "Show in IDA". A click brings your open
-IDA window to that place. For this, install the plugin at "IDA" under Settings, Doors, or press
+IDA window to that place. For this, install the plugin at "IDA" under Settings, Other programs, or press
 "Update" there if you have it already, and start IDA again once.
 
 - **Luma never starts IDA.** If the program is not open there, it says so. If IDA is busy, it says
@@ -1934,7 +1935,7 @@ with Windows", in the same part of Settings, does that once you have signed in t
 - **Other pages on the same address:** a browser gives a PC's cookies to all its ports. If you
   serve pages of somebody else from this PC through Tailscale, they see the phone's key.
 - **Limits:** Luma has to run, with or without its window, and the PC has to be awake. While phone
-  access is on, Windows does not put the PC to sleep by itself, also with "Stay awake" off. It still
+  access is on, Windows does not put the PC to sleep by itself, also with "Keep the PC awake" off. It still
   sleeps when you tell it to, when you close the lid of a laptop, and on many laptops a few minutes
   after the usual time when on battery. The screen may go dark. When a message may have been lost on
   the way, sending it again within 10 minutes does not make it arrive twice.
@@ -1965,7 +1966,7 @@ pages.
 
 ## Ask from any program
 
-Switch it on in Settings, under Shortcuts, at "From any program". Then Ctrl+Alt+Space opens a small
+Switch it on in Settings, under Shortcuts, at "Ask from anywhere". Then Ctrl+Alt+Space opens a small
 box over whatever you are in, and Ctrl+Alt+S opens it with a picture of that window. Both keys can
 be changed. While this is on, other programs do not get these two keys. Luma has to be running, but
 its window may be closed to the sign next to the clock.
@@ -2026,13 +2027,13 @@ deleted there; the programs stay.
 - The first recording takes a few seconds to start. After two minutes without one, the
   model leaves the memory.
 
-## Doors: starting chats from elsewhere
+## Starting chats from other programs
 
-Other programs on this PC can start chats in Luma. "Doors" in Settings lists what they started,
+Other programs on this PC can start chats in Luma. "Other programs" in Settings lists what they started,
 and says which ways in are open. Nothing here opens a network port, and only programs of your own
 Windows account get in.
 
-- **Files and folders:** adds "Ask Luma" to the right click menu in Explorer. In Windows 11 it is
+- **Explorer:** adds "Ask Luma" to the right click menu in Explorer. In Windows 11 it is
   under "Show more options". A folder is opened in Luma, a file is put in the message box. Folders
   on other computers have to be opened in Luma itself.
 - **IDA:** "Install" puts a small plugin into your IDA folder. The next time IDA starts, a right
@@ -2060,7 +2061,7 @@ If a model refuses, the request ends there. Luma does not reword it or give it t
 
 ## Old chats from other programs
 
-In Settings, under "Share and about", "Look for chats..." lists the chats that Claude Code, Codex and DeepSeek Harness have
+In Settings, under "Import and share", "Look for chats..." lists the chats that Claude Code, Codex and DeepSeek Harness have
 on this PC. Tick the ones you want. Nothing is read before you look, and their files are never
 changed. You can stop at any time; what is here stays, and the rest can follow later.
 
@@ -2078,17 +2079,17 @@ changed. You can stop at any time; what is here stays, and the rest can follow l
   go on with it there, and models that may use old chats find it in that folder.
 - Models do not get old chats by themselves, and Usage does not count them. "Models may use them"
   and "Look for refusals in them too" are off until you turn them on.
-- "Delete all..." in Settings, under "Share and about", takes all of them out of Luma again. "Forget all" in the Vault does
+- "Delete all..." in Settings, under "Import and share", takes all of them out of Luma again. "Forget all" in the Vault does
   not touch them. Chats that Codex has archived are not listed.
 
 ## Share
 
-"Export JSON" in Settings, under **Share and about**, gives you a text for a friend, with your routes, settings, notes
+"Share your setup" in Settings, under **Import and share**, gives you a text for a friend, with your routes, settings, notes
 and MCP servers. Known forms of keys, emails and paths are blanked, and notes are cut at 4,000
 characters. What you wrote yourself goes along, also a password in the middle of a sentence, so look
 it over before you send it.
 
-"Import JSON" shows first what a text from a friend would change. New servers and new notes come in
+"Take in a setup" shows first what a text from a friend would change. New servers and new notes come in
 switched off. If the file gives a setting a value that Luma does not know, switch off "Also change
 settings" to import the rest.
 
@@ -2098,7 +2099,7 @@ Recipes and old chats are there too, see their sections.
 
 | Keys | Does |
 |---|---|
-| Ctrl+1 to Ctrl+9, Ctrl+0 | Swarm, Vault, Providers, Routing, Disassembler, MCPs, Notes, Usage, Settings, "Share and about" in Settings |
+| Ctrl+1 to Ctrl+9, Ctrl+0 | Swarm, Vault, Providers, Routing, Disassembler, MCPs, Notes, Usage, Settings, "Import and share" in Settings |
 | Ctrl+N | New chat |
 | Ctrl+K | Find a page, an action, a chat, a document, or what was said in any chat |
 | Ctrl+F | Find in this chat |
@@ -2124,7 +2125,7 @@ two keys of the small box are there too, see "Ask from any program".
 
 The sidebar gets long. A click on "This project", "Every project" or "More" folds that group, and
 Luma remembers it. A dot beside a folded name says that something in it is at work or waits for
-you.
+you. "Documentation" at the bottom opens the short pages in your browser.
 
 ## Where your data is
 
@@ -2152,7 +2153,7 @@ you.
 | `.luma\computer.json` | Your settings for computer use, and the apps you chose Always or Never for |
 | `.luma\computer` | The last picture of what a model sees, while it uses the computer |
 | `.luma\computer-browser` | The browser that models use on the invisible desktop, with its history. Delete it whenever you like |
-| `.luma\ai-account` | The password of the AI's Windows account, which only your account can read. Use "Remove" in Settings, Computer instead of deleting it |
+| `.luma\ai-account` | The password of the AI's Windows account, which only your account can read. Use "Remove" in Settings, Computer use instead of deleting it |
 | `C:\ProgramData\LumaAI` | Luma's program for the AI's account, the shared folder, and how Windows was set before |
 | `.luma\ran.json` | The command that "Try it" runs in each folder, as plain text, and how many commands each swarm ran |
 | `.luma\recipes.json` | Your recipes, as plain text |
@@ -2190,7 +2191,7 @@ who can read your user folder can read them.
 
 ### How much room it takes, and how to delete it
 
-Settings, "OMP and Vault", shows how much room the copies for Undo, the history, the conversations
+Settings, "Storage", shows how much room the copies for Undo, the history, the conversations
 and the programs that were taken apart take.
 
 - **A message:** open it on the Vault page, under "Messages", and press "Forget". It goes from the
@@ -2234,7 +2235,7 @@ there is a newer Luma:
 
 ## Uninstall
 
-In Settings, under "Doors", switch off "Files and folders" and press "Remove" next to "IDA" and "Put names
+In Settings, under "Other programs", switch off "Explorer" and press "Remove" next to "IDA" and "Put names
 into IDA", if you used them. If you added Luma to Claude Code or Codex, run
 `claude mcp remove luma` or `codex mcp remove luma`.
 
@@ -2385,7 +2386,7 @@ The files in `src/`:
 | `usage.mjs`, `usage/took.rs` | Who took how much, from the history |
 | `usage/left.rs` | What is left of a plan, beside the model |
 | `usage/speed.rs` | How fast models answer and how often they fail |
-| `settings.rs`, `keys.rs` | Settings, and the shortcuts |
+| `settings.rs`, `settings/`, `keys.rs` | Settings: `home.rs` is the page that leads to its parts, with the search, `told.rs` what a phone gets; and the shortcuts |
 | `knew/` | What an answer knew from before, and what of it the person struck. Test it with `node --test src/knew/knew.test.mjs` |
 | `findings/` | The book of what chats found out about programs, and its page |
 | `doors.rs`, `doors/`, `doors.mjs` | Starting chats from Explorer, IDA and other programs |
@@ -2435,6 +2436,12 @@ click and type in, through the `GPUI_KIT_DRIVER` variable. There `LUMA_TEST_IDA`
 file that is written to in place of moving IDA's window. `cargo test` runs the unit tests.
 `python src/doors/ida_luma_test.py` and `python src/hand/ida_hand_test.py` try the two plugins for
 IDA with a made-up IDA.
+
+### The documentation site
+
+The short pages for everybody are in `docs`. Their texts are in `docs/pages`, and `node docs/make.mjs` makes the
+site from them, with nothing but Node. Open `docs/index.html` to look at it. `src/docs.test.mjs` checks that every link
+leads somewhere, and that buttons are called there as in the window.
 
 ### Making a release
 

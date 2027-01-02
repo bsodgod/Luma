@@ -65,7 +65,7 @@ pub const FEATURE: Feature = Feature {
     news: Some(Luma::market_news),
     deeds: &[("find-skill", "Find a skill or plugin", "", |this, window, cx| this.market_go(Tab::Find, window, cx)), ("make-plugin", "Make a plugin", "", |this, window, cx| this.plugin_new(window, cx))],
     under_answer: Some(Luma::market_under),
-    settings: Some(("Agents", Luma::market_settings)),
+    settings: &[(crate::settings::Part::General, Luma::market_offer_setting), (crate::settings::Part::Permissions, Luma::market_judge_setting)],
     dialog: Some((Luma::market_dialog, Luma::market_put_aside)),
     phone: Some(Phone { told: Luma::market_told, act: Luma::market_from_phone }),
     folders: Some(kept::folders),
@@ -193,11 +193,6 @@ impl Luma {
         plugin::news(self, event, window, cx);
         servers::news(self, event, window, cx);
         judge::news(self, event, window, cx);
-    }
-
-    fn market_settings(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let all: Vec<_> = [self.market_offer_setting(cx), self.market_judge_setting(cx)].into_iter().flatten().collect();
-        (!all.is_empty()).then(|| col().children(all).into_any_element())
     }
 
     fn market_under(&self, at: usize, cx: &mut Context<Self>) -> Option<AnyElement> {

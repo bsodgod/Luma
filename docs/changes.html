@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>See and undo changes | Luma documentation</title>
+<meta name="description" content="After every answer you see which files changed, and you can put them back.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="site.css">
+<script src="first.js"></script>
+</head>
+<body>
+<a class="skip" href="#text">Skip to the text</a>
+<header>
+<button type="button" id="menu" aria-expanded="false" aria-controls="pages">Menu</button>
+<a class="name" href="index.html"><svg class="wisp" viewBox="26 38 484 484" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M383.5 140.9 C461.4 144.5 505 197.6 501.6 269.5 C497.5 358.4 420.4 423.9 318.5 419.2 C262.5 416.6 204.7 367.7 53.9 404.8 Q30.7 407.8 48.2 396.6 C116.1 357.7 171.6 327.5 206 276.8 C163.2 271.8 109.9 254.2 84.9 233.6 Q76.1 227.2 89.2 225.8 C216.3 227.6 276.6 135.9 383.5 140.9Z M395.3 247.5 C391.4 267.8 376 282 360.8 279.1 C345.6 276.3 336.4 257.4 340.2 237.1 C344.1 216.7 359.5 202.6 374.7 205.4 C389.9 208.3 399.1 227.1 395.3 247.5Z M464.3 214.7 C468.8 233.8 462.9 251.5 451.1 254.3 C439.3 257.1 426 243.9 421.5 224.8 C417 205.7 422.9 188 434.7 185.2 C446.5 182.4 459.8 195.6 464.3 214.7Z"/></svg>Luma <span>docs</span></a>
+<button type="button" id="find"><span>Search</span><kbd>Ctrl K</kbd></button>
+<button type="button" id="light" aria-label="Switch between light and dark"></button>
+<a class="get" href="https://github.com/bsodgod/Luma/releases/latest">Download</a>
+</header>
+<div class="sides">
+<nav id="pages" aria-label="Pages"><section><h2>Start here</h2><ul><li><a href="index.html">Welcome</a></li><li><a href="install.html">Install Luma</a></li><li><a href="sign-in.html">Sign in</a></li><li><a href="first-chat.html">Your first chat</a></li><li><a href="words.html">Words you will meet</a></li></ul></section>
+<section><h2>Chats</h2><ul><li><a href="writing.html">Write, add pictures and steer</a></li><li><a href="access.html">What a model may do</a></li><li><a href="changes.html" aria-current="page">See and undo changes</a></li><li><a href="better-answers.html">Get better answers</a></li><li><a href="long-chats.html">When a chat gets long</a></li></ul></section>
+<section><h2>Let it work for you</h2><ul><li><a href="swarms.html">Swarms</a></li><li><a href="needs-you.html">Needs you</a></li><li><a href="jobs.html">Jobs</a></li><li><a href="long-lists.html">Long list</a></li><li><a href="chief.html">Chief</a></li></ul></section>
+<section><h2>Teach it</h2><ul><li><a href="instructions.html">Instructions</a></li><li><a href="memory.html">Memory and Vault</a></li><li><a href="skills.html">Skills and recipes</a></li><li><a href="mcp.html">MCP servers</a></li></ul></section>
+<section><h2>Use it elsewhere</h2><ul><li><a href="phone.html">Phone</a></li><li><a href="anywhere.html">Ask from any program</a></li><li><a href="computer-use.html">Computer use</a></li></ul></section>
+<section><h2>Models and cost</h2><ul><li><a href="plans-and-keys.html">Plans and API keys</a></li><li><a href="routes.html">Routing</a></li><li><a href="refusals.html">Refusals</a></li></ul></section>
+<section><h2>Security work</h2><ul><li><a href="reversing.html">Reversing</a></li><li><a href="artex.html">Artex</a></li></ul></section>
+<section><h2>Look something up</h2><ul><li><a href="settings.html">Settings</a></li><li><a href="shortcuts.html">Shortcuts</a></li><li><a href="your-data.html">Your data</a></li><li><a href="update.html">Update or remove Luma</a></li><li><a href="problems.html">Problems</a></li></ul></section></nav>
+<main id="text">
+<article>
+<h1>See and undo changes</h1>
+<p class="about">After every answer you see which files changed, and you can put them back.</p>
+
+<figure><a href="pictures/changed.png"><img src="pictures/changed.png" width="772" height="52" alt="Under an answer: one file changed, with Undo, and Try it" loading="lazy"></a><figcaption>Under an answer: one file changed, with Undo, and Try it</figcaption></figure>
+<h2 id="look-at-a-change"><a href="#look-at-a-change">Look at a change</a></h2>
+<p>Click &quot;1 file changed&quot; under the answer, then a file. Red lines were taken out, green ones were added. <strong>Explain in plain words</strong> has the model tell you what it did.</p>
+<h2 id="undo-it"><a href="#undo-it">Undo it</a></h2>
+<ol><li>Press <strong>Undo</strong> under the answer.</li>
+<li>Untick what should stay as it is now.</li>
+<li>Press the button at the bottom.</li></ol>
+<p><strong>Undo that</strong> brings the change back. Both work for 14 days, also after a restart.</p>
+<h2 id="what-undo-cannot-bring-back"><a href="#what-undo-cannot-bring-back">What Undo cannot bring back</a></h2>
+<ul><li>what a command did outside the folder, such as installed programs</li>
+<li>files that Git ignores, files over 20 MB, and files that are only in the cloud</li>
+<li>anything in folders with more than 20,000 files or 300 MB</li></ul>
+<p>Undo needs Git on your PC. If there is no copy to go back to, a line under the answer says so.</p>
+<h2 id="check-that-it-works"><a href="#check-that-it-works">Check that it works</a></h2>
+<p>The line below the changes says what was really run, such as &quot;Ran 4 commands, 1 failed&quot;. No model writes that line. It turns amber if the answer claims to be tested, but nothing was run after the last change.</p>
+<p><strong>Try it</strong> runs a command that you choose once for the folder, such as <code>npm test</code>.</p>
+<p class="more">Every detail is in the guide: <a href="https://github.com/bsodgod/Luma/blob/main/standalone/window/README.md#what-an-answer-changed">What an answer changed</a>, <a href="https://github.com/bsodgod/Luma/blob/main/standalone/window/README.md#what-was-really-run">What was really run</a>.</p>
+</article>
+<div class="near"><a class="before" href="access.html"><span>Before</span>Choose what a model may do</a><a class="next" href="better-answers.html"><span>Next</span>Get better answers</a></div>
+<footer><p>Something wrong or missing here? <a href="https://github.com/bsodgod/Luma/issues">Tell us on GitHub</a>.</p></footer>
+</main>
+<nav class="here" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#look-at-a-change">Look at a change</a></li><li><a href="#undo-it">Undo it</a></li><li><a href="#what-undo-cannot-bring-back">What Undo cannot bring back</a></li><li><a href="#check-that-it-works">Check that it works</a></li></ul></nav>
+</div>
+<dialog id="search" aria-label="Search"><form method="dialog"><input type="search" placeholder="What are you looking for?" aria-label="What are you looking for?" autocomplete="off" spellcheck="false"><button>Close</button></form><ol></ol><p></p></dialog>
+<script src="find.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

@@ -18,7 +18,7 @@ use crate::keep::Kept;
 use crate::look::*;
 use crate::omp::Mode;
 use crate::phone::gate::{hash, hex, random};
-use crate::settings::entry_line;
+use crate::settings::entry_more;
 use crate::squad::{Fault, Outcome};
 use futures::FutureExt as _;
 use futures::channel::oneshot;
@@ -641,8 +641,8 @@ impl Luma {
             Who::Nobody if self.parts.market.judge.kept.now.off => "No".into(),
             other => other.lacks("Pick a model"),
         };
-        let about = "It gets no tools, and says what the files really do. It can only warn: Luma's own checks count as before.";
-        Some(entry_line("Before a skill or plugin is added, let a model read it", about, self.judge_pick("judge-setting", words, who, "No", cx)).into_any_element())
+        let (about, more) = ("A model reads each one before you add it.", "It gets no tools, and says what the files really do. It can only warn: Luma's own checks count as before.");
+        Some(entry_more("Check new skills and plugins", about, more, self.judge_pick("judge-setting", words, who, "No", cx)).into_any_element())
     }
 
     /// Whether a model reads something now.

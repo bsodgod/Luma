@@ -7,7 +7,7 @@ use crate::layers::list_open;
 use crate::link::{CREATE_NO_WINDOW, Link};
 use crate::look::*;
 use crate::shelf::view::megabytes;
-use crate::settings::{answer, entry_line, opening};
+use crate::settings::{answer, entry_more};
 use crate::{Page, Luma, hub};
 use futures::StreamExt as _;
 use futures::channel::mpsc;
@@ -1045,10 +1045,9 @@ impl Luma {
         let language = button("speech-language", spoken).outline().dropdown_caret(true).dropdown_menu(list);
         let head = col().px(px(12.)).pt(px(6.)).pb(px(2.)).child(div().font_weight(FontWeight::MEDIUM).child("Speech model")).child(say(about));
         col()
-            .child(opening("Talking", "Your speech becomes text on this computer. It is not sent to anyone."))
             .child(col().gap(px(4.)).p(px(8.)).mb(px(14.)).rounded(px(12.)).bg(rgb(RAISED)).child(head).children(models))
-            .child(entry_line("Language you speak", "Saying it helps the Small and the Better model with short sentences. Best always finds out by itself.", language).border_t_0())
-            .child(entry_line("If the microphone is blocked", "Windows has two switches for it: “Microphone access” and “Let desktop apps access your microphone”. Both must be on.", privacy("speech-privacy")))
+            .child(entry_more("Your language", "Helps with short sentences.", "Only for the Small and the Better model. Best always finds out by itself.", language).border_t_0())
+            .child(entry_more("Microphone does not work?", "Windows may block it.", "Windows has two switches for it: “Microphone access” and “Let desktop apps access your microphone”. Both must be on.", privacy("speech-privacy")))
     }
 }
 

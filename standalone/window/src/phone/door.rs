@@ -60,6 +60,7 @@ const SCRIPT: &str = concat!(
     include_str!("page/plan.js"),
     include_str!("page/many.js"),
     include_str!("page/recipes.js"),
+    include_str!("page/instruct.js"),
     include_str!("page/shelf.js"),
     include_str!("page/swarmwatch.js"),
     include_str!("page/resume.js"),

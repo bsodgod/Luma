@@ -2,6 +2,7 @@
 
 use super::recipe::{Bit, Blank, Kind, Recipe, Values, What, bits, fill, tidy};
 use super::{form::Place, pass};
+use crate::settings::{entry_line, entry_more};
 use crate::Luma;
 use crate::look::*;
 use crate::omp::Mode;
@@ -184,7 +185,7 @@ impl Luma {
             .child(act("recipe-drop", "Delete", recipe, |this, r, _, cx| this.recipes_drop(&r.name, cx)))
     }
 
-    /// The part of "Share and about" that hands recipes on.
+    /// The part of "Import and share" that hands recipes on.
     pub fn recipes_shared(&self, cx: &mut Context<Self>) -> [Div; 2] {
         let export = button("share-recipes", "Export…").outline().on_click(cx.listener(|this, _, window, cx| {
             let all = this.parts.recipes.all().to_vec();
@@ -192,8 +193,8 @@ impl Luma {
         }));
         let import = button("take-recipes", "Import…").outline().on_click(cx.listener(|this, _, window, cx| this.recipes_import(window, cx)));
         [
-            setting("Export your recipes", "All of them as one text or file. Known forms of keys, emails and paths are blanked. One alone goes from its page.", export.disabled(self.parts.recipes.all().is_empty())),
-            setting("Import recipes", pass::ABOUT, import),
+            entry_more("Share your recipes", "All of them, as one text or file.", "Known forms of keys, emails and paths are blanked. To share a single one, open it on its page.", export.disabled(self.parts.recipes.all().is_empty())),
+            entry_line("Take in recipes", pass::ABOUT, import),
         ]
     }
 }

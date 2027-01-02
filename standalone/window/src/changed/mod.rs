@@ -35,7 +35,7 @@ pub const FEATURE: Feature = Feature {
     news: Some(Luma::hear_changed),
     on_swarm: Some(Luma::changed_panel),
     on_start: Some(Luma::changed_warning),
-    settings: Some(("OMP and Vault", Luma::changed_cost)),
+    settings: &[(crate::settings::Part::Storage, Luma::changed_cost)],
     loses: Some(|this, _| this.changes.busy.then(|| "Files are being put back right now. Wait a moment, or some of them stay as they are.".into())),
     closes: Some(Luma::close_changed),
     phone: Some(Phone { told: Luma::told_changed, act: Luma::changed_from_phone }),

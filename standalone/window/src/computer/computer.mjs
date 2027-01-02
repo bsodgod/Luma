@@ -103,7 +103,7 @@ export function mine(run, borrows = () => false) {
             await value(`const w = await desktop.window(${js(id)}); ${does}`, false, signal).catch((error) => {
                 // OMP names its own settings, which are not the ones that the person has.
                 if (signal?.aborted || !/background|takeover/i.test(error.message)) throw error;
-                throw new Error(borrows() ? "This app does not take that in the background, and the mouse could not be borrowed, for example because the person is using it. Wait a moment and try once more, or tell the person." : "This app does not take that in the background. Try `press` or `set` with a ref if you did not. Otherwise tell the person that this app needs one of two settings, in Luma under Settings, Computer: \"May borrow my mouse\", or \"Its own desktop\".");
+                throw new Error(borrows() ? "This app does not take that in the background, and the mouse could not be borrowed, for example because the person is using it. Wait a moment and try once more, or tell the person." : "This app does not take that in the background. Try `press` or `set` with a ref if you did not. Otherwise tell the person that this app needs one of two settings, in Luma under Settings, Computer use: \"May borrow my mouse\", or \"Its own desktop\".");
             });
         },
         end() {},

@@ -6,7 +6,7 @@ use crate::features;
 use crate::history::ago;
 use crate::look::*;
 use crate::omp::{Ask, Mode};
-use crate::settings::entry_line;
+use crate::settings::entry_more;
 use crate::squad::{Phase, Squad, State};
 use crate::Luma;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -324,6 +324,6 @@ impl Luma {
             this.parts.work.kept.now.show_text = *on;
             this.keep_work(window, cx);
         }));
-        Some(entry_line("Show what is asked in the notice", "The notice then has the question in it, and a short command can be allowed or denied right there. Anyone who sees your screen can read it.", on).into_any_element())
+        Some(entry_more("Show the question in the notification", "Short ones can be answered right there.", "Anyone who sees your screen can read it.", on).into_any_element())
     }
 }

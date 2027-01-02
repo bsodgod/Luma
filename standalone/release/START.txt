@@ -14,7 +14,7 @@ YOU HAVE LUMA ON THIS PC ALREADY? THEN THIS IS ALL
    2. In the opened zip, right-click the folder "Luma" and pick "Copy". Go to the place where
       your old folder "Luma" lies (C:\ if you followed this text last time), right-click an
       empty place there, pick "Paste", then "Replace the files in the destination".
-   3. Start Luma.exe in it. At the bottom left it says Luma {version}.
+   3. Start Luma.exe in it. The number at the bottom left is {version}.
 
    You do not sign in again, and your chats, notes, jobs and settings are still there. They do
    not lie in the folder "Luma" but in your user folder, in ".omp", ".luma" and
@@ -105,6 +105,8 @@ GOOD TO KNOW
      copy Luma's files from one PC to the other: copied jobs would run on both.
    - Your phone: Settings, "Phone". It needs Tailscale on this PC and on the phone.
    - Speaking to Luma: the first press on the microphone asks before it gets anything.
+   - How everything works: press "Documentation" at the bottom left, or open
+     https://bsodgod.github.io/Luma/
    - A newer Luma later: "Relaunch to update" appears at the bottom left. Press it.
 
 

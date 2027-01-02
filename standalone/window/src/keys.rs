@@ -3,7 +3,7 @@
 use crate::features;
 use crate::look::*;
 use crate::palette::Only;
-use crate::settings::{Part, opening};
+use crate::settings::Part;
 use crate::swarm::Agent;
 use crate::{Page, Luma};
 use gpui_kit::prelude::*;
@@ -38,7 +38,7 @@ const OWN: [Shortcut; 16] = [
     ("notes", "Notes for every chat", "ctrl-7", Do::Go(Page::Notes)),
     ("usage", "Usage and limits", "ctrl-8", Do::Go(Page::Usage)),
     ("settings", "Settings", "ctrl-9", Do::Go(Page::Settings)),
-    ("share", "Share and about", "ctrl-0", Do::Run(|this, window, cx| this.open_settings(Part::Share, window, cx))),
+    ("share", "Import and share", "ctrl-0", Do::Run(|this, window, cx| this.open_settings(Part::Share, window, cx))),
     ("refresh", "Refresh", "ctrl-r", Do::Refresh),
     ("new_chat", "New chat", "ctrl-n", Do::NewChat),
     ("palette", "Find anything", "ctrl-k", Do::Palette),
@@ -228,6 +228,7 @@ impl Luma {
             self.reversing = page;
         }
         if page == Page::Settings {
+            self.settings.home();
             self.look_at_start();
             self.part_opened(window, cx);
         }
@@ -276,7 +277,6 @@ impl Luma {
         let lists = [list("Go to a page", true), list("Do something", false)];
         let columns = if Room::now().page >= 860. { 2 } else { 1 };
         col()
-            .child(opening("Shortcuts", "They work anywhere in this window. Click one to change it."))
             .child(div().grid().grid_cols(columns).gap_x(px(28.)).gap_y(px(22.)).mx(px(-10.)).children(lists))
     }
 

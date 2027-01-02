@@ -6,13 +6,16 @@
 
 A Windows app in which you chat with AI models and let several of them work together.
 
-<img src="standalone/docs/window.png" alt="A new chat in Luma" width="100%" />
+**[Read the documentation](https://bsodgod.github.io/Luma/)**
+
+<img src="docs/pictures/chat.png" alt="A chat in Luma: the model found a mistake and asks before it changes the file" width="100%" />
 
 </div>
 
 ## Install
 
-Get the zip from [Releases](https://github.com/bsodgod/Luma/releases), unpack it, and follow `START.txt` in it.
+Get the zip from [Releases](https://github.com/bsodgod/Luma/releases), unpack it, and follow `START.txt` in it. The same steps with more words are in
+[Install Luma](https://bsodgod.github.io/Luma/install.html).
 
 To build it, you need Node.js 24 or newer, [OMP](https://github.com/can1357/oh-my-pi), and Rust with the Visual Studio Build Tools:
 
@@ -24,7 +27,7 @@ powershell -ExecutionPolicy Bypass -File .\shortcut.ps1   # puts Luma in the Sta
 
 Keep this folder where it is: the program uses its `core`.
 
-Everything else is in the [guide](standalone/window/README.md).
+How to do things is in the [documentation](https://bsodgod.github.io/Luma/), and every detail in the [guide](standalone/window/README.md).
 
 ## Credit
 

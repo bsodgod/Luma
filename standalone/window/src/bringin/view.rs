@@ -1,6 +1,7 @@
-//! What is seen of old chats: under "Share and about" in the settings, and the dialogs to pick, find and read them.
+//! What is seen of old chats: under "Import and share" in the settings, and the dialogs to pick, find and read them.
 
 use super::{Line, Old, Open, PAGE, Reading, Turn, Work, day, many, program, size, span};
+use crate::settings::entry_more;
 use crate::Luma;
 use crate::chat::mild;
 use crate::dialog::{body, foot};
@@ -53,14 +54,14 @@ pub(super) fn about(old: &Old) -> String {
 }
 
 impl Luma {
-    /// The rows under "Share and about".
+    /// The rows under "Import and share".
     pub fn old_part(&self, cx: &mut Context<Self>) -> Vec<Div> {
         let b = &self.parts.bringin;
         let first = match &b.work {
             Some(work) => self.work_row(work, cx),
             None => {
                 let look = button("old-look", "Look for chats…").outline().on_click(cx.listener(|this, _, window, cx| this.look_outside(window, cx)));
-                setting("Bring in chats from other programs", "From Claude Code, Codex and DeepSeek Harness. Copies what was said there, to search it here and to go on with it. Nothing is read before you look.", look)
+                entry_more("Old chats from other programs", "From Claude Code, Codex and DeepSeek Harness.", "Copies what was said there, so you can search it here and go on with it. Nothing is read before you press the button.", look).border_t_0()
             }
         };
         if b.here.chats == 0 {
@@ -111,7 +112,7 @@ impl Luma {
         let b = &self.parts.bringin;
         let title = "Bring in chats from other programs";
         if let Some(work) = &b.work {
-            let content = body("old-work").child(self.work_row(work, cx)).child(small().child("You can close this and go on working. Settings, Share and about, shows how far it is."));
+            let content = body("old-work").child(self.work_row(work, cx)).child(small().child("You can close this and go on working. Settings, Import and share, shows how far it is."));
             return self.modal(620., title, "", content, foot().justify_end().child(self.cancel("Close", cx)), cx);
         }
         let inside = col().flex_1().min_h_0().px(px(18.)).py_3().gap_2();

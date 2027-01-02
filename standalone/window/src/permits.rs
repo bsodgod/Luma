@@ -12,7 +12,7 @@ use crate::history::ago;
 use crate::keep::Kept;
 use crate::look::*;
 use crate::omp::{self, Ask, Kind, Mode};
-use crate::settings::entry_line;
+use crate::settings::entry_more;
 use crate::{Page, Luma, hub, idalog};
 use gpui_kit::component::button::Button;
 use gpui_kit::prelude::*;
@@ -29,7 +29,7 @@ pub const FEATURE: Feature = Feature {
     id: "permits",
     start: Some(Luma::start_permits),
     news: Some(|this, event, window, cx| this.hear_permits(event, window, cx)),
-    settings: Some(("Agents", Luma::permits_part)),
+    settings: &[(crate::settings::Part::Permissions, Luma::permits_part)],
     takes: Some(Luma::look_into),
     ..BARE
 };
@@ -356,7 +356,7 @@ impl Luma {
                 self.answer(&ask, Some("Approve"), cx);
             }
         }
-        self.say(format!("\"{}\" runs unasked in {} from now on. Take it back in Settings, Agents.", self.ruled(&rule), folder(&rule.folder)), window, cx);
+        self.say(format!("\"{}\" runs unasked in {} from now on. Take it back in Settings, Permissions.", self.ruled(&rule), folder(&rule.folder)), window, cx);
     }
 
     /// What a rule is about, for the person.
@@ -556,15 +556,14 @@ impl Luma {
             labeled(words, remove).gap_x_6().py(px(12.)).border_t_1().border_color(rgb(LINE)).into_any_element()
         });
         let rules: Vec<_> = rules.collect();
-        let approved = if rules.is_empty() { "Nothing yet. When a chat asks about a command or a tool, you can approve it for good in that folder." } else { "Chats that ask before changes run these unasked, each in its folder." };
+        let approved = if rules.is_empty() { "Nothing yet." } else { "These run unasked, each in its folder." };
         let looks: Vec<_> = held.seen.keys().map(|id| (id, self.lookers_of(id).len())).filter(|(_, n)| *n > 0).map(|(id, n)| format!("{n} of {id}")).collect();
-        let looks = if looks.is_empty() { "None yet. You choose them for each server on the MCPs page.".into() } else { format!("{}. They also run in chats that only read, and for agents.", names(&looks)) };
+        let looks = if looks.is_empty() { "None yet.".into() } else { format!("{}.", names(&looks)) };
         let open = button("open-mcps", "Open MCPs").outline().on_click(cx.listener(|this, _, window, cx| this.go(Page::Mcps, window, cx)));
         let part = col()
-            .child(heading("What runs unasked", "", div()))
-            .child(entry_line("MCP tools that only look", looks, open))
-            .child(entry_line("Files with keys", "A model asks you before it opens one, also with Full access: .env and key files, .ssh, browser profiles, and the keys of OMP and Luma. This is a net, not a wall: a command can still reach them.", div()))
-            .child(entry_line("Approved for good", approved, div().children(all)))
+            .child(entry_more("Tools that only look", looks, "They run without asking, also in chats that only read, and for agents. You choose them for each server on the MCPs page.", open))
+            .child(entry_more("Files with keys", "A model always asks before it opens one, also with Full access.", "These are .env and key files, .ssh, browser profiles, and the keys of OMP and Luma. This is a net, not a wall: a command can still reach them.", div()))
+            .child(entry_more("Approved for good", approved, "When a chat asks about a command or a tool, you can approve it for good in that folder. Chats that ask before changes then run it unasked.", div().children(all)))
             .children(rules);
         Some(part.into_any_element())
     }

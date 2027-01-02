@@ -6,7 +6,7 @@ use crate::Luma;
 use crate::history::ago;
 use crate::hub;
 use crate::look::*;
-use crate::settings::{entry_line, wide};
+use crate::settings::{entry_line, entry_more, wide};
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::switch::Switch;
@@ -41,6 +41,10 @@ fn paste(id: &'static str, name: &'static str, text: String) -> Div {
     col().gap(px(4.)).child(small().child(name)).child(line)
 }
 
+/// What there is to know about the two plugins.
+const IDA: &str = "It fills in a message, and you send it. A click on an address in Luma shows it in IDA, and @ida in a message means the place where your cursor stands there.";
+const HAND: &str = "As long as IDA runs, the plugin also remembers what stood somewhere before it changed, so you can take that back. It is a plugin of its own, so the one above still changes nothing.";
+
 impl Luma {
     pub fn doors_page(&self, cx: &mut Context<Self>) -> Div {
         let (doors, narrow) = (&self.parts.doors, wide() < 576.);
@@ -56,15 +60,15 @@ impl Luma {
             });
             Switch::new(id).accessibility_label(title).checked(now).on_click(click).into_any_element()
         };
-        let explorer = switch("door-explorer", "Files and folders", doors.explorer, cx, |_, on| explorer::switch(on).map_err(|e| format!("Explorer's menu cannot be changed: {e}")));
-        let programs = switch("door-programs", "Other programs", on.programs, cx, |this, on| { this.parts.doors.kept.now.on.programs = on; Ok(()) });
+        let explorer = switch("door-explorer", "Explorer", doors.explorer, cx, |_, on| explorer::switch(on).map_err(|e| format!("Explorer's menu cannot be changed: {e}")));
+        let programs = switch("door-programs", "Claude Code and Codex", on.programs, cx, |this, on| { this.parts.doors.kept.now.on.programs = on; Ok(()) });
         let more = on.programs.then(|| {
             let paid = switch("door-paid", "Models paid by use", on.paid, cx, |this, on| { this.parts.doors.kept.now.on.paid = on; Ok(()) });
             let search = switch("door-search", "Search your messages", on.search, cx, |this, on| { this.parts.doors.kept.now.on.search = on; Ok(()) });
             let serve = hub::home().join("serve.mjs").display().to_string();
             col()
-                .child(entry_line("Models paid by use", "When this is off, they only get models of your plans.", paid))
-                .child(entry_line("Search your messages", "Lets them look through what you and the models said, in every chat about a folder.", search))
+                .child(entry_line("Models paid by use", "Off, they only get models of your plans.", paid))
+                .child(entry_line("Search your messages", "Lets them look through your chats about a folder.", search))
                 .child(
                     col()
                         .gap(px(12.))
@@ -77,10 +81,10 @@ impl Luma {
                 )
         });
         let settings = col()
-            .child(entry_line("Files and folders", "Adds \"Ask Luma\" to the right click menu in Explorer. In Windows 11 it is under \"Show more options\".", explorer).border_t_0())
-            .child(entry_line("IDA", self.ida_words(), self.plugin_buttons(["ida-install", "ida-remove"], self.parts.doors.ida, ida::put, cx)))
-            .child(entry_line("Put names into IDA", self.hand_words(), self.plugin_buttons(["hand-install", "hand-remove"], self.parts.doors.hand, |on| ida::HAND.put(on), cx)))
-            .child(entry_line("Other programs", "Claude Code and Codex can start chats and swarms. These read, or ask you before they change something.", programs))
+            .child(entry_more("Explorer", "Adds \"Ask Luma\" to the right click menu of files and folders.", "In Windows 11 it is under \"Show more options\".", explorer).border_t_0())
+            .child(entry_more("IDA", self.ida_state("Adds \"Ask Luma about this function\" to its right click menu.", self.parts.doors.ida), IDA, self.plugin_buttons(["ida-install", "ida-remove"], self.parts.doors.ida, ida::put, cx)))
+            .child(entry_more("Put names into IDA", self.ida_state("Writes names and comments that you ticked into the open database.", self.parts.doors.hand), HAND, self.plugin_buttons(["hand-install", "hand-remove"], self.parts.doors.hand, |on| ida::HAND.put(on), cx)))
+            .child(entry_more("Claude Code and Codex", "They can start chats and swarms in Luma.", "These only read, or ask you before they change something.", programs))
             .children(more);
         let page = col().w_full().children(shut);
         // Once they are set up, what came in by them is what the person comes for.
@@ -104,19 +108,9 @@ impl Luma {
         col().child(heading("Started from other programs", "", div()).pt(px(4.))).child(list)
     }
 
-    fn ida_words(&self) -> String {
-        let what = "Adds \"Ask Luma about this function\" to the right click menu of the code. It fills in a message, and you send it. A click on an address in Luma shows it in IDA, and @ida in a message means the place where your cursor stands there.";
-        match self.parts.doors.ida {
-            There::Nowhere => "IDA was not started on this PC yet, so there is nothing to add to.".into(),
-            There::No => what.into(),
-            There::Old => format!("{what} The one in IDA is from another version of Luma."),
-            There::Yes => format!("{what} It is there the next time IDA starts."),
-        }
-    }
-
-    fn hand_words(&self) -> String {
-        let what = "Luma writes names and comments that you ticked into the database that is open. As long as IDA runs, the plugin also remembers what stood somewhere before it changed, so you can take that back. It is a plugin of its own, so the one above still changes nothing.";
-        match self.parts.doors.hand {
+    /// What a plugin does, and how it is with it.
+    fn ida_state(&self, what: &str, there: There) -> String {
+        match there {
             There::Nowhere => "IDA was not started on this PC yet, so there is nothing to add to.".into(),
             There::No => what.into(),
             There::Old => format!("{what} The one in IDA is from another version of Luma."),

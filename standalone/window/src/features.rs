@@ -11,6 +11,7 @@ use crate::menu::Rows;
 use crate::omp::Ask;
 use crate::phone::Back;
 use crate::saved::Known;
+use crate::settings::Part;
 use crate::squad::Squad;
 use crate::work::Row;
 use crate::{Entry, Page, Luma};
@@ -48,8 +49,8 @@ pub struct Feature {
     /// A bar at the head of the chat on screen, and a column at its right for where the page has room.
     pub over_chat: Option<Draw>,
     pub beside_chat: Option<Draw>,
-    /// The end of a part of Settings, by the part's name.
-    pub settings: Option<(&'static str, Draw)>,
+    /// The ends of parts of Settings.
+    pub settings: &'static [(Part, Draw)],
     /// Its dialog, and how that is closed.
     pub dialog: Option<(Draw, fn(&mut Luma))>,
     pub phone: Option<Phone>,
@@ -215,7 +216,7 @@ pub const BARE: Feature = Feature {
     in_box: None,
     over_chat: None,
     beside_chat: None,
-    settings: None,
+    settings: &[],
     dialog: None,
     phone: None,
     on_swarm: None,

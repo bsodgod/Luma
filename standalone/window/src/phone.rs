@@ -20,7 +20,7 @@ use crate::dialog::{body, foot};
 use crate::link::Link;
 use crate::look::*;
 use crate::saved::Saved;
-use crate::settings::entry_line;
+use crate::settings::{entry_line, entry_more};
 use door::{Act, Door, Wish};
 use futures::StreamExt as _;
 use futures::channel::mpsc;
@@ -46,7 +46,7 @@ const NOTED: u64 = 10 * 60;
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Kept {
-    on: bool,
+    pub on: bool,
     /// A phone may give a chat or a swarm full access.
     full: bool,
     /// Where the door is, so that Tailscale finds it again.
@@ -651,7 +651,7 @@ impl Luma {
         let switch = Switch::new("phone-on").checked(on).on_click(cx.listener(|this, on: &bool, window, cx| this.switch_phone(*on, window, cx)));
         let (runs, place) = if self.saved.tray { ("Luma has to run on this PC, but its window can be closed.", "next to the clock") } else { ("Luma has to stay open on this PC.", "in the taskbar") };
         let begin = format!("It starts out of sight, {place}.");
-        let part = col().child(entry_line("Use Luma from your phone", format!("{runs} While this is on, the PC does not go to sleep by itself, but a laptop on battery still may. So may the screen."), switch));
+        let part = col().child(entry_more("Use Luma from your phone", runs, "While this is on, the PC does not go to sleep by itself, but a laptop on battery still may. So may the screen.", switch).border_t_0());
         if !on {
             // What starts with Windows has to be seen for as long as it does.
             return part.children(self.phone.begins.then(|| entry_line("Start Luma with Windows", begin, begins)));
@@ -697,9 +697,9 @@ impl Luma {
         part.child(state)
             .children(invite)
             .children(rows)
-            .children((!phones.is_empty()).then(|| entry_line("Notices on the phone", "Switch them on there, under More, Notify me. The maker of the phone's browser carries them: Apple for an iPhone, Google for Chrome. They are encrypted. It sees that this PC sent one and when, but not what it says.", div())))
-            .child(entry_line("Start Luma with Windows", format!("After a restart your phone reaches Luma again once you have signed in to Windows. {begin}"), begins))
-            .child(entry_line("Full access from a phone", "Lets a phone put a chat or a swarm on full access, where a model changes files and runs any command without asking. Off, a phone only chooses Read only and Ask. In Ask it can still approve single commands.", full))
+            .children((!phones.is_empty()).then(|| entry_more("Notifications on the phone", "Turn them on there, under More, Notify me.", "The maker of the phone's browser carries them: Apple for an iPhone, Google for Chrome. They are encrypted. It sees that this PC sent one and when, but not what it says.", div())))
+            .child(entry_more("Start Luma with Windows", begin, "After a restart your phone reaches Luma again once you have signed in to Windows.", begins))
+            .child(entry_more("Full access from a phone", "Lets a phone start models that do everything without asking.", "They then change files and run any command. Off, a phone only chooses Read only and Ask. In Ask it can still approve single commands.", full))
     }
 }
 

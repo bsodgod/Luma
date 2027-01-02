@@ -1,6 +1,6 @@
 //! The settings, as a phone gets them, and which of them it may change.
 
-use super::{AGENTS, AWAKE, Item, MAY, NOTICES, PARTS, PERMISSIONS, Part, answered};
+use super::{AGENTS, AWAKE, Item, MAY, NOTICES, PERMISSIONS, Part, answered};
 use crate::Luma;
 use crate::phone::{Back, UNKNOWN};
 use gpui_kit::{Context, Window};
@@ -35,9 +35,8 @@ fn may(now: &str, full: bool) -> Value {
 /// Everything there is, with the value that `now` finds for each.
 fn told(version: &str, now: impl Fn(&str) -> Value, full: bool) -> Value {
     let one = |item: &Item| seen(item, now(item.key));
-    let agents: Vec<_> = [may(&word(&now(MAY.key)), full)].into_iter().chain(AGENTS.iter().map(one)).collect();
-    let group = |part: Part, items: Vec<Value>| json!({ "name": PARTS.iter().find(|p| p.0 == part).map(|p| p.1), "items": items });
-    json!({ "version": version, "groups": [group(Part::Agents, agents), group(Part::Notices, vec![one(&NOTICES), one(&AWAKE)])] })
+    let group = |part: Part, items: Vec<Value>| json!({ "name": part.name(), "items": items });
+    json!({ "version": version, "groups": [group(Part::General, vec![one(&NOTICES), one(&AWAKE)]), group(Part::Permissions, vec![may(&word(&now(MAY.key)), full)]), group(Part::Agents, AGENTS.iter().map(one).collect())] })
 }
 
 /// The value a phone wants for a setting, if it is one of those it was shown.
@@ -130,7 +129,7 @@ mod tests {
     #[test]
     fn a_phone_sees_what_is_chosen_among_the_answers() {
         let told = all(false);
-        assert_eq!([&told["groups"][0]["name"], &told["groups"][1]["name"], &told["version"]], ["Agents", "Notices and power", "1.2.3"]);
+        assert_eq!([&told["groups"][0]["name"], &told["groups"][1]["name"], &told["version"]], ["General", "Permissions", "1.2.3"]);
         let items: Vec<_> = told["groups"].as_array().unwrap().iter().flat_map(|g| g["items"].as_array().unwrap()).collect();
         assert_eq!(items.len(), 9);
         for item in items {

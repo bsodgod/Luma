@@ -96,7 +96,7 @@ def tell(text, chat=""):
         answer = json.loads(done.stdout)
         why = None if answer.get("ok") else answer.get("error")
     except FileNotFoundError:
-        why = "Luma is not where it was. Install this plugin again, on Luma's page Doors."
+        why = "Luma is not where it was. Install this plugin again, in Luma's Settings, Other programs."
     except (OSError, ValueError, subprocess.SubprocessError):
         why = "Luma did not answer."
     if why:

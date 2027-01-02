@@ -5,7 +5,7 @@ use super::site::{Why, escaped, number};
 use super::{Open, Site, Told};
 use crate::dialog::once;
 use crate::look::*;
-use crate::settings::{Part, entry_line, opening};
+use crate::settings::{Part, entry_line, entry_more};
 use crate::{Luma, Page};
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -262,7 +262,7 @@ impl Luma {
     /// The part Artex of the page Settings.
     pub(super) fn artex_settings(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let a = &self.parts.artex;
-        let page = col().child(opening("Artex", "How your security tests work, and what their agents may use."));
+        let page = col();
         if a.site.is_none() {
             let go = button("artex-go", "Go to Artex").outline().on_click(cx.listener(|this, _, window, cx| this.artex_show(window, cx)));
             return Some(page.child(entry_line("Artex is off", "Start it, and all of its settings are here.", go)).children(self.artex_setting(cx)).into_any_element());
@@ -318,9 +318,9 @@ impl Luma {
         let add = button("artex-place-new", "Add").outline().on_click(cx.listener(|this, _, window, cx| this.artex_place(window, cx)));
         col()
             .child(entry_line("Model", model, change))
-            .child(entry_line("Workers at once", "More find things sooner, and use up your model faster. It counts for tests that start from now on.", self.artex_choice("workers", &workers, is, cx)))
+            .child(entry_more("Workers at once", "More are faster, and use up your model sooner.", "It counts for tests that start from now on.", self.artex_choice("workers", &workers, is, cx)))
             .child(entry_line("Tests at once", "Others wait until one is done.", self.artex_choice("tests", &tests, is, cx)))
-            .child(entry_line("Pace", "How fast requests go to one server. Quiet is two a second, Balanced five, Fast twenty.", self.artex_choice("pace", &paces, is, cx)))
+            .child(entry_more("Pace", "How fast requests go to one server.", "Quiet is two a second, Balanced five, Fast twenty.", self.artex_choice("pace", &paces, is, cx)))
             .child(entry_line("Search the web", "Agents look up known flaws and how things work.", web))
             .child(entry_line("Keep traffic", "The requests of a test and their answers, for the tab Traffic.", self.artex_choice("keep", &keeps, is, cx)))
             .child(heading("May be tested", "Tests stay within these addresses.", add))
@@ -490,7 +490,7 @@ impl Luma {
         let new = button("artex-rule-new", "New rule").outline().on_click(once(cx, |this, window, cx| this.artex_rule(None, window, cx)));
         col()
             .children(self.artex_setting(cx))
-            .child(entry_line("A model decides the rest", "For steps that no rule is about, your model says yes or no, and asks you when it is not sure. Each time uses your model.", switch))
+            .child(entry_more("A model decides the rest", "For steps that no rule is about.", "Your model says yes or no, and asks you when it is not sure. Each time uses your model.", switch))
             .children(wait)
             .child(heading("Rules", "Each step of an agent is held against these, from the top. The first that fits counts.", new))
             .child(table(&RULES, &["Rule", "Then", ""], rows, "No rule yet."))

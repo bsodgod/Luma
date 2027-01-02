@@ -1,14 +1,16 @@
 //! What the person tells every model, and some models alone: Settings, Instructions. `instruct.mjs` is the part that OMP runs.
 //! It reads the file with each message, so nothing has to start anew.
 
+mod told;
+
 use crate::Luma;
-use crate::features::{BARE, Feature};
+use crate::features::{BARE, Feature, Phone};
 use crate::keep::Kept;
 use crate::look::*;
 use crate::omp::plain;
 use crate::quick::secret;
 use crate::saved::Known;
-use crate::settings::{Part, entry_line, opening};
+use crate::settings::{Part, entry_line, entry_more};
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::switch::Switch;
@@ -21,7 +23,8 @@ pub const SCRIPT: &[u8] = include_bytes!("instruct.mjs");
 pub const FEATURE: Feature = Feature {
     id: "instruct",
     deeds: &[("instructions", "Instructions for models", "", |this, window, cx| this.open_settings(Part::Instruct, window, cx))],
-    settings: Some(("Instructions", |this, cx| Some(this.instruct_page(cx).into_any_element()))),
+    settings: &[(crate::settings::Part::Instruct, |this, cx| Some(this.instruct_page(cx).into_any_element()))],
+    phone: Some(Phone { told: Luma::instruct_told, act: Luma::instruct_act }),
     ..BARE
 };
 
@@ -307,11 +310,10 @@ impl Luma {
         }));
         let notes = button("instruct-notes", "Open Notes").outline().on_click(cx.listener(|this, _, window, cx| this.go(crate::Page::Notes, window, cx)));
         col()
-            .child(opening("Instructions", "What models always know and do, without you saying it again. Some call this a system prompt. It counts from your next message, also in chats that are open."))
             .child(all)
-            .child(heading("For some models", "Write it once and tick the models that get it, on top of the words for every model.", add))
+            .child(heading("For some models", "Write it once and tick the models that get it.", add))
             .children(own)
-            .child(entry_line("Helpers and swarms too", "Helpers of a chat and the agents of swarms get these words as well. With this off, only the chats you write in do.", helpers))
+            .child(entry_more("Helpers and swarms too", "They get these words as well.", "With this off, only the chats you write in do.", helpers))
             .child(entry_line("Rules for some tasks only", "A note can count for coding, writing or debugging alone.", notes))
     }
 

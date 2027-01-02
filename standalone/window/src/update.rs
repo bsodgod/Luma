@@ -26,7 +26,7 @@ pub const FEATURE: Feature = Feature {
     id: "update",
     start: Some(Luma::update_start),
     beat: Some(Luma::update_beat),
-    settings: Some(("Notices and power", Luma::update_setting)),
+    settings: &[(crate::settings::Part::About, Luma::update_setting)],
     deeds: &[("update-look", "Look for a newer Luma", "", |this, window, cx| this.update_ask(true, window, cx))],
     ..BARE
 };
@@ -472,7 +472,7 @@ impl Luma {
             }
             cx.notify();
         }));
-        let on = settings::entry_line("Look for a newer Luma", "Asks GitHub at the start and every hour. If there is one, \"Relaunch to update\" stands at the foot of the sidebar, and nothing is loaded before you press it.", on);
+        let on = settings::entry_more("Look for updates", "Nothing is installed before you say so.", "Luma asks GitHub at the start and every hour. If there is a newer one, \"Relaunch to update\" stands at the foot of the sidebar, and nothing is loaded before you press it.", on);
         Some(col().child(on).child(look).into_any_element())
     }
 }
